@@ -1,0 +1,134 @@
+:root {
+  --bg-canvas: hsl(210, 20%, 98%);
+  --bg-surface: hsl(0, 0%, 100%);
+  --bg-subtle: hsl(214, 24%, 95%);
+  --bg-hover: hsl(214, 24%, 92%);
+  --bg-scrim: hsl(0 0% 0% / 0.58);
+
+  --text-primary: hsl(222, 47%, 11%);
+  --text-secondary: hsl(215, 25%, 27%);
+  --text-muted: hsl(215, 19%, 35%);
+  --text-inverse: hsl(0, 0%, 100%);
+
+  --border-default: hsl(214, 20%, 86%);
+  --border-strong: hsl(215, 20%, 72%);
+
+  --accent-primary: hsl(221, 83%, 44%);
+  --accent-hover: hsl(221, 83%, 36%);
+  --accent-soft: hsl(221, 90%, 95%);
+  --accent-text: hsl(221, 83%, 36%);
+
+  --status-success-bg: hsl(142, 60%, 94%);
+  --status-success-border: hsl(142, 45%, 74%);
+  --status-success-text: hsl(142, 72%, 22%);
+
+  --status-warning-bg: hsl(38, 92%, 94%);
+  --status-warning-border: hsl(38, 70%, 72%);
+  --status-warning-text: hsl(32, 85%, 24%);
+
+  --status-danger-bg: hsl(0, 86%, 95%);
+  --status-danger-border: hsl(0, 65%, 78%);
+  --status-danger-text: hsl(0, 74%, 34%);
+
+  --status-info-bg: hsl(214, 90%, 95%);
+  --status-info-border: hsl(214, 65%, 78%);
+  --status-info-text: hsl(214, 80%, 32%);
+
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Public Club Portal Tokens (adapted from harsh-design in HSL) */
+  --portal-sky-blue: hsl(231, 67%, 42%);
+  --portal-sakura: hsl(337, 80%, 75%);
+  --portal-sakura-glow: hsl(337 80% 75% / 0.85);
+  --portal-sparkle-1: hsl(337, 80%, 75%);
+  --portal-sparkle-2: hsl(0, 0%, 100%);
+  --portal-sparkle-3: hsl(261, 46%, 74%);
+  --portal-sparkle-4: hsl(48, 100%, 75%);
+  --portal-sparkle-5: hsl(330, 100%, 91%);
+  --portal-safe-top: env(safe-area-inset-top, 0px);
+
+  --portal-blue: hsl(217, 78%, 46%);
+  --portal-blue-bright: hsl(212, 95%, 56%);
+  --portal-cream: hsl(16, 39%, 92%);
+  --portal-parchment: hsl(34, 80%, 94%);
+  --portal-dialog-bg: hsl(40, 73%, 92%);
+  --portal-teal: hsl(191, 49%, 49%);
+  --portal-navy: hsl(213, 100%, 16%);
+  --portal-dark: hsl(0, 0%, 0%);
+  --portal-ink: hsl(250, 94%, 7%);
+  --portal-white: hsl(0, 0%, 100%);
+  --portal-offwhite: hsl(105, 22%, 94%);
+  --portal-muted: hsl(140, 6%, 42%);
+  --portal-muted-light: hsl(136, 8%, 67%);
+  --portal-divider: hsl(144, 10%, 19%);
+  --portal-orange: hsl(21, 100%, 50%);
+  --portal-red: hsl(359, 100%, 61%);
+  --portal-yellow: hsl(50, 100%, 50%);
+  --portal-gold: hsl(48, 100%, 50%);
+  --portal-pill-bg: hsl(240, 9%, 9%);
+  --portal-social-bg: hsl(223, 65%, 12%);
+  --portal-logo-bg: hsl(60, 20%, 93%);
+  --portal-slot-bg: hsl(0, 0%, 85%);
+  --portal-surface-light: hsl(300, 5%, 95%);
+  --portal-field-border: hsl(145, 8%, 13%);
+  --portal-focus: hsl(217, 90%, 43%);
+  --portal-danger-text: hsl(0, 73%, 41%);
+  --portal-placeholder: hsl(220, 9%, 46%);
+  --portal-hint: hsl(215, 14%, 34%);
+  --portal-shadow-soft: hsl(0 0% 0% / 0.25);
+  --portal-shadow-strong: hsl(0 0% 0% / 0.35);
+  --portal-shadow-label: hsl(0 0% 0% / 0.55);
+  --portal-backdrop: hsl(0 0% 0% / 0.72);
+  --portal-yellow-tint: hsl(50 100% 50% / 0.45);
+
+  --portal-font-display: "Jersey 25", sans-serif;
+  --portal-font-display-alt: "Jersey 15", sans-serif;
+  --portal-font-pixel: "Pixelify Sans", monospace;
+  --portal-font-press: "Press Start 2P", monospace;
+  --portal-font-mono: "IBM Plex Mono", monospace;
+  --portal-font-sans:
+    "Instrument Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --portal-font-jockey: "Jockey One", sans-serif;
+  --portal-font-proza: "Proza Libre", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(.portal-page, .portal-public)) {
+    --bg-canvas: hsl(0, 0%, 4.5%);
+    --bg-surface: hsl(0, 0%, 7.5%);
+    --bg-subtle: hsl(0, 0%, 10.5%);
+    --bg-hover: hsl(0, 0%, 14%);
+    --bg-scrim: hsl(0 0% 0% / 0.78);
+
+    --text-primary: hsl(0, 0%, 93%);
+    --text-secondary: hsl(0, 0%, 64%);
+    --text-muted: hsl(0, 0%, 48%);
+    --text-inverse: hsl(0, 0%, 100%);
+
+    --border-default: hsl(0, 0%, 16%);
+    --border-strong: hsl(0, 0%, 24%);
+
+    --accent-primary: hsl(217, 78%, 56%);
+    --accent-hover: hsl(217, 78%, 50%);
+    --accent-soft: hsl(217, 45%, 14%);
+    --accent-text: hsl(217, 86%, 72%);
+
+    --status-success-bg: hsl(142, 32%, 12%);
+    --status-success-border: hsl(142, 38%, 24%);
+    --status-success-text: hsl(142, 65%, 74%);
+
+    --status-warning-bg: hsl(38, 38%, 12%);
+    --status-warning-border: hsl(38, 45%, 26%);
+    --status-warning-text: hsl(38, 86%, 74%);
+
+    --status-danger-bg: hsl(0, 38%, 13%);
+    --status-danger-border: hsl(0, 46%, 28%);
+    --status-danger-text: hsl(0, 82%, 76%);
+
+    --status-info-bg: hsl(214, 34%, 13%);
+    --status-info-border: hsl(214, 44%, 28%);
+    --status-info-text: hsl(214, 82%, 76%);
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreBinaries": ["podman"],
+  "workspaces": {
+    "apps/api": {
+      "entry": ["src/server.ts", "src/cli/*.ts", "tests/e2e-server.ts"]
+    }
+  }
+}

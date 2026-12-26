@@ -1,0 +1,114 @@
+/* Home Page: Session Loading Screen */
+
+/* ── Loading Screen (Once per session on '/') ─────────────── */
+.portal-splash {
+  transition: opacity 0.35s ease;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--portal-sky-blue);
+  user-select: none;
+}
+
+.portal-splash--fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.portal-splash__bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.portal-splash__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.press-start-wrap {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px
+    calc(clamp(20px, 6dvh, 52px) + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.press-start-btn {
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.5vw, 14px);
+  padding: 8px 12px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+  animation: pressStartFloat 2s linear infinite;
+}
+
+.press-start-btn__label {
+  font-family: var(--portal-font-press);
+  font-size: clamp(16px, 2.5vw, 32px);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--portal-white);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 3px 0 var(--portal-shadow-label);
+  pointer-events: none;
+}
+
+.press-start-btn:focus-visible {
+  outline: 2px dashed var(--portal-sakura);
+  outline-offset: 4px;
+}
+
+.press-start-btn:active .press-start-btn__label,
+.press-start-btn.is-pressed .press-start-btn__label {
+  transform: scale(0.94);
+}
+
+.pixel-bracket {
+  display: inline-block;
+  font-family: var(--portal-font-press);
+  font-size: clamp(18px, 2.4vw, 34px);
+  font-weight: 400;
+  color: var(--portal-sakura);
+  opacity: 0;
+  text-shadow:
+    2px 2px 0 var(--portal-dark),
+    0 0 10px var(--portal-sakura-glow);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.press-start-btn:hover .pixel-bracket,
+.press-start-btn:focus-visible .pixel-bracket {
+  opacity: 1;
+  animation: bracketPulse 1s ease-in-out infinite;
+}

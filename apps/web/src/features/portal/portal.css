@@ -1,0 +1,17 @@
+/* ==========================================================================
+   portal.css - Ordered CSS Manifest for Public Portal & Auth Styles
+   Edit the matching modular file under ./styles/ instead of adding rules here.
+   ========================================================================== */
+
+@import "./styles/base.css";
+@import "./styles/layout-nav.css";
+@import "./styles/layout-shell.css";
+@import "./styles/components-dialog.css";
+@import "./styles/components-brutal.css";
+@import "./styles/pages/home-loading.css";
+@import "./styles/pages/home-hero.css";
+@import "./styles/pages/home-about-projects.css";
+@import "./styles/pages/home-events.css";
+@import "./styles/pages/home-people.css";
+@import "./styles/pages/join.css";
+@import "./styles/pages/auth.css";

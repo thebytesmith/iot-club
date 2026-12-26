@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  argon2: true
+  esbuild: true
+  mongodb-memory-server: true
+  "@tailwindcss/oxide": true
+minimumReleaseAgeExclude:
+  - mongoose@9.13.6

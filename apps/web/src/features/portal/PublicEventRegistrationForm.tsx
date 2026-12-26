@@ -1,0 +1,497 @@
+import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+	participateInEventSchema,
+	UPI_REFERENCE_ERROR,
+	UPI_REFERENCE_REGEX,
+	type EventDto,
+	type EventRegistrationDto,
+	type UserPublicDto,
+} from "@iot-club/shared";
+import type { z } from "zod";
+import { ImagePlus, Loader2 } from "lucide-react";
+import { apiRequest, setAccessToken } from "../../lib/api-client";
+import { scrollToFirstFormError } from "../../lib/form-errors";
+import { useAuth } from "../../lib/auth-store";
+import { useToast } from "../../components/ui/toast-context";
+import { validateClientImageFile } from "../../components/media/media-utils";
+import { CustomRegistrationFieldsInput } from "../events/components/CustomRegistrationFieldsInput";
+import {
+	buildCleanCustomAnswersPayload,
+	validateCustomAnswersClient,
+} from "../events/components/event-extended-state";
+
+interface ParticipateResponse {
+	registration: EventRegistrationDto;
+	accessToken?: string;
+	user?: UserPublicDto;
+}
+
+type PublicParticipateValues = z.input<typeof participateInEventSchema>;
+
+export function PublicEventRegistrationForm({
+	event,
+	slug,
+}: {
+	event: EventDto;
+	slug: string | undefined;
+}) {
+	const { user, setUser } = useAuth();
+	const queryClient = useQueryClient();
+	const { showErrorToast } = useToast();
+	const screenshotInputId = useId();
+
+	const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
+	const [screenshotPreview, setScreenshotPreview] = useState<string | null>(
+		null,
+	);
+	const [screenshotError, setScreenshotError] = useState<string | null>(null);
+	const [customAnswers, setCustomAnswers] = useState<
+		Record<string, string | boolean>
+	>({});
+	const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
+
+	const form = useForm<PublicParticipateValues>({
+		resolver: zodResolver(participateInEventSchema),
+		defaultValues: {
+			fullName: "",
+			email: "",
+			password: "",
+			phone: "",
+			utrNumber: "",
+			nonRefundableAccepted: false,
+		},
+	});
+
+	const nonRefundableAccepted = Boolean(form.watch("nonRefundableAccepted"));
+
+	useEffect(() => {
+		if (!screenshotFile) {
+			setScreenshotPreview(null);
+			return undefined;
+		}
+		const url = URL.createObjectURL(screenshotFile);
+		setScreenshotPreview(url);
+		return () => {
+			URL.revokeObjectURL(url);
+		};
+	}, [screenshotFile]);
+
+	const registerMutation = useMutation({
+		mutationFn: async (values: PublicParticipateValues) => {
+			const trimmedName = values.fullName?.trim() ?? "";
+			const trimmedEmail = values.email?.trim() ?? "";
+			const rawPassword = values.password ?? "";
+			const trimmedPhone = values.phone?.trim() ?? "";
+			const trimmedUtr = values.utrNumber?.trim() ?? "";
+
+			const res = await apiRequest<ParticipateResponse>(
+				`/events/${event.id}/participate`,
+				{
+					method: "POST",
+					body: {
+						...(!user
+							? {
+									fullName: trimmedName,
+									email: trimmedEmail,
+									password: rawPassword,
+								}
+							: {}),
+						...(trimmedPhone ? { phone: trimmedPhone } : {}),
+						...(Object.keys(customAnswers).length > 0
+							? {
+									customAnswers: buildCleanCustomAnswersPayload(
+										event.registrationFields,
+										customAnswers,
+									),
+								}
+							: {}),
+						...(event.requiresPayment
+							? {
+									utrNumber: trimmedUtr,
+									nonRefundableAccepted: true,
+								}
+							: {}),
+					},
+				},
+			);
+
+			if (res.data.accessToken && res.data.user) {
+				setAccessToken(res.data.accessToken);
+				setUser(res.data.user);
+			}
+
+			if (event.requiresPayment && screenshotFile) {
+				const formData = new FormData();
+				formData.append("screenshot", screenshotFile);
+				await apiRequest<EventRegistrationDto>(
+					`/events/${event.id}/registrations/${res.data.registration.id}/payment-screenshot`,
+					{
+						method: "POST",
+						body: formData,
+						isFormData: true,
+					},
+				);
+			}
+
+			return res.data;
+		},
+		onSuccess: () => {
+			setScreenshotError(null);
+			setScreenshotFile(null);
+			form.reset();
+			setCustomAnswers({});
+			setCustomErrors({});
+			void queryClient.invalidateQueries({ queryKey: ["public-event", slug] });
+			void queryClient.invalidateQueries({ queryKey: ["registrations", "me"] });
+		},
+		onError: (err) => {
+			showErrorToast(err, "Failed to submit registration.");
+		},
+	});
+
+	const handleScreenshotSelect = (e: ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		const fileError = validateClientImageFile(file);
+		if (fileError) {
+			setScreenshotError(fileError);
+			return;
+		}
+		setScreenshotError(null);
+		setScreenshotFile(file);
+	};
+
+	const applyManualChecks = (values: PublicParticipateValues): boolean => {
+		let hasManualError = false;
+
+		if (!user) {
+			if ((values.fullName?.trim() ?? "").length < 2) {
+				form.setError("fullName", {
+					type: "manual",
+					message: "Please enter your full name (at least 2 chars).",
+				});
+				hasManualError = true;
+			}
+			if (!(values.email?.trim() ?? "")) {
+				form.setError("email", {
+					type: "manual",
+					message: "Please enter your email address.",
+				});
+				hasManualError = true;
+			}
+			if ((values.password ?? "").length < 10) {
+				form.setError("password", {
+					type: "manual",
+					message:
+						"Please create a password (minimum 10 characters) for your account.",
+				});
+				hasManualError = true;
+			}
+		}
+
+		if (event.requiresPayment) {
+			if (!values.nonRefundableAccepted) {
+				form.setError("nonRefundableAccepted", {
+					type: "manual",
+					message:
+						"You must acknowledge that paid registrations are non-refundable and cannot be cancelled.",
+				});
+				hasManualError = true;
+			}
+			const trimmedUtr = values.utrNumber?.trim() ?? "";
+			if (!UPI_REFERENCE_REGEX.test(trimmedUtr)) {
+				form.setError("utrNumber", {
+					type: "manual",
+					message: UPI_REFERENCE_ERROR,
+				});
+				hasManualError = true;
+			}
+			if (!screenshotFile) {
+				setScreenshotError(
+					"Please attach your payment screenshot (JPEG, PNG, or WebP).",
+				);
+				hasManualError = true;
+			} else {
+				setScreenshotError(null);
+			}
+		}
+
+		const nextCustomErrors = validateCustomAnswersClient(
+			event.registrationFields,
+			customAnswers,
+		);
+		if (Object.keys(nextCustomErrors).length > 0) {
+			setCustomErrors(nextCustomErrors);
+			hasManualError = true;
+		} else {
+			setCustomErrors({});
+		}
+
+		return hasManualError;
+	};
+
+	const handleValidatedSubmit = (values: PublicParticipateValues) => {
+		if (applyManualChecks(values)) {
+			requestAnimationFrame(() => {
+				scrollToFirstFormError(form.formState.errors);
+			});
+			return;
+		}
+
+		registerMutation.mutate(values);
+	};
+
+	return (
+		<form
+			onSubmit={form.handleSubmit(handleValidatedSubmit, (errors) => {
+				applyManualChecks(form.getValues());
+				requestAnimationFrame(() => {
+					scrollToFirstFormError(errors);
+				});
+			})}
+			className="space-y-3"
+			noValidate
+		>
+			{!user ? (
+				<>
+					<div className="brutal-field">
+						<label htmlFor="ev-reg-name" className="brutal-field__label">
+							Full Name
+						</label>
+						<input
+							id="ev-reg-name"
+							type="text"
+							required
+							className="brutal-input"
+							aria-invalid={form.formState.errors.fullName ? "true" : undefined}
+							aria-describedby={
+								form.formState.errors.fullName ? "ev-reg-name-err" : undefined
+							}
+							{...form.register("fullName")}
+						/>
+						{form.formState.errors.fullName?.message ? (
+							<p
+								id="ev-reg-name-err"
+								role="alert"
+								className="text-xs text-danger-text"
+							>
+								{form.formState.errors.fullName.message}
+							</p>
+						) : null}
+					</div>
+					<div className="brutal-field">
+						<label htmlFor="ev-reg-email" className="brutal-field__label">
+							Email
+						</label>
+						<input
+							id="ev-reg-email"
+							type="email"
+							required
+							className="brutal-input"
+							aria-invalid={form.formState.errors.email ? "true" : undefined}
+							aria-describedby={
+								form.formState.errors.email ? "ev-reg-email-err" : undefined
+							}
+							{...form.register("email")}
+						/>
+						{form.formState.errors.email?.message ? (
+							<p
+								id="ev-reg-email-err"
+								role="alert"
+								className="text-xs text-danger-text"
+							>
+								{form.formState.errors.email.message}
+							</p>
+						) : null}
+					</div>
+					<div className="brutal-field">
+						<label htmlFor="ev-reg-pass" className="brutal-field__label">
+							Create Password (min 10 chars)
+						</label>
+						<input
+							id="ev-reg-pass"
+							type="password"
+							required
+							className="brutal-input"
+							aria-invalid={form.formState.errors.password ? "true" : undefined}
+							aria-describedby={
+								form.formState.errors.password ? "ev-reg-pass-err" : undefined
+							}
+							{...form.register("password")}
+						/>
+						{form.formState.errors.password?.message ? (
+							<p
+								id="ev-reg-pass-err"
+								role="alert"
+								className="text-xs text-danger-text"
+							>
+								{form.formState.errors.password.message}
+							</p>
+						) : null}
+					</div>
+				</>
+			) : null}
+
+			<div className="brutal-field">
+				<label htmlFor="ev-reg-phone" className="brutal-field__label">
+					Phone
+				</label>
+				<input
+					id="ev-reg-phone"
+					type="tel"
+					className="brutal-input"
+					aria-invalid={form.formState.errors.phone ? "true" : undefined}
+					aria-describedby={
+						form.formState.errors.phone ? "ev-reg-phone-err" : undefined
+					}
+					{...form.register("phone")}
+				/>
+				{form.formState.errors.phone?.message ? (
+					<p
+						id="ev-reg-phone-err"
+						role="alert"
+						className="text-xs text-danger-text"
+					>
+						{form.formState.errors.phone.message}
+					</p>
+				) : null}
+			</div>
+
+			<CustomRegistrationFieldsInput
+				fields={event.registrationFields}
+				values={customAnswers}
+				errors={customErrors}
+				theme="portal"
+				onChange={(key, value) => {
+					setCustomAnswers((prev) => ({ ...prev, [key]: value }));
+					setCustomErrors((prev) => {
+						if (!prev[key]) return prev;
+						return Object.fromEntries(
+							Object.entries(prev).filter(([k]) => k !== key),
+						);
+					});
+				}}
+			/>
+
+			{event.requiresPayment ? (
+				<>
+					<div className="brutal-field">
+						<label htmlFor="ev-reg-utr" className="brutal-field__label">
+							UPI Reference Number *
+						</label>
+						<input
+							id="ev-reg-utr"
+							type="text"
+							required
+							maxLength={12}
+							placeholder="Enter 12-digit UPI Reference Number"
+							className="brutal-input font-mono tabular-nums"
+							aria-invalid={
+								form.formState.errors.utrNumber ? "true" : undefined
+							}
+							aria-describedby={
+								form.formState.errors.utrNumber ? "ev-reg-utr-err" : undefined
+							}
+							{...form.register("utrNumber")}
+						/>
+						{form.formState.errors.utrNumber?.message ? (
+							<p
+								id="ev-reg-utr-err"
+								role="alert"
+								className="text-xs text-danger-text"
+							>
+								{form.formState.errors.utrNumber.message}
+							</p>
+						) : null}
+					</div>
+
+					<div className="space-y-2">
+						<label
+							htmlFor={screenshotInputId}
+							className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-primary transition-colors hover:bg-hover"
+						>
+							<ImagePlus className="h-4 w-4" aria-hidden="true" />
+							<span>
+								{screenshotFile
+									? "Change Payment Screenshot"
+									: "Attach Payment Screenshot"}
+							</span>
+						</label>
+						<input
+							id={screenshotInputId}
+							type="file"
+							accept="image/jpeg,image/png,image/webp"
+							onChange={handleScreenshotSelect}
+							aria-invalid={screenshotError ? "true" : undefined}
+							className="sr-only"
+						/>
+						{screenshotError ? (
+							<p role="alert" className="text-xs text-danger-text">
+								{screenshotError}
+							</p>
+						) : null}
+						{screenshotPreview ? (
+							<img
+								src={screenshotPreview}
+								alt="Selected payment screenshot preview"
+								className="max-h-40 w-full rounded-md border border-line bg-surface object-contain"
+							/>
+						) : null}
+					</div>
+
+					<div className="space-y-1.5 rounded-md border border-warning-border bg-warning-bg p-3 text-xs text-warning-text">
+						<p className="font-medium">
+							Non-refundable: Paid registrations cannot be cancelled and fees
+							are non-refundable.
+						</p>
+						<label className="flex cursor-pointer items-start gap-2 pt-1 text-ink-primary">
+							<input
+								type="checkbox"
+								className="mt-0.5 h-4 w-4 shrink-0"
+								aria-invalid={
+									form.formState.errors.nonRefundableAccepted
+										? "true"
+										: undefined
+								}
+								{...form.register("nonRefundableAccepted")}
+							/>
+							<span>
+								I acknowledge that this registration cannot be cancelled and is
+								non-refundable. *
+							</span>
+						</label>
+						{form.formState.errors.nonRefundableAccepted?.message ? (
+							<p role="alert" className="text-xs text-danger-text">
+								{form.formState.errors.nonRefundableAccepted.message}
+							</p>
+						) : null}
+					</div>
+				</>
+			) : null}
+
+			<button
+				type="submit"
+				disabled={
+					registerMutation.isPending ||
+					(event.requiresPayment && !nonRefundableAccepted)
+				}
+				className="brutal-btn w-full justify-center"
+			>
+				{registerMutation.isPending ? (
+					<>
+						<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+						Submitting...
+					</>
+				) : event.requiresPayment ? (
+					"Submit Registration & Payment"
+				) : (
+					"Register for Event"
+				)}
+			</button>
+		</form>
+	);
+}

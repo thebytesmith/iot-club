@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  
+  <path d="M160 0H352C465.4 0 512 46.6 512 160V352C512 465.4 465.4 512 352 512H160C46.6 512 0 465.4 0 352V160C0 46.6 46.6 0 160 0Z" fill="#FFFFFF" />
+
+  
+  <g fill="#000000">
+    
+    <rect x="160" y="160" width="192" height="192" rx="12" ry="12" />
+
+    
+    <path fill-rule="evenodd" d="M128 64h256a64 64 0 0 1 64 64v256a64 64 0 0 1-64 64H128a64 64 0 0 1-64-64V128a64 64 0 0 1 64-64Zm32 64a32 32 0 0 0-32 32v192a32 32 0 0 0 32 32h192a32 32 0 0 0 32-32V160a32 32 0 0 0-32-32H160Z" />
+
+    
+    <rect x="160" y="32" width="32" height="48" rx="16" />
+    <rect x="240" y="32" width="32" height="48" rx="16" />
+    <rect x="320" y="32" width="32" height="48" rx="16" />
+
+    
+    <rect x="160" y="432" width="32" height="48" rx="16" />
+    <rect x="240" y="432" width="32" height="48" rx="16" />
+    <rect x="320" y="432" width="32" height="48" rx="16" />
+
+    
+    <rect x="32" y="160" width="48" height="32" rx="16" />
+    <rect x="32" y="240" width="48" height="32" rx="16" />
+    <rect x="32" y="320" width="48" height="32" rx="16" />
+
+    
+    <rect x="432" y="160" width="48" height="32" rx="16" />
+    <rect x="432" y="240" width="48" height="32" rx="16" />
+    <rect x="432" y="320" width="48" height="32" rx="16" />
+  </g>
+</svg>

@@ -1,0 +1,332 @@
+/* Home Page: People Section & Home Join CTA */
+
+/* ── People Section ───────────────────────────────────────── */
+.portal-people {
+  position: relative;
+  width: 100%;
+  background: var(--portal-dark);
+  padding: 56px 80px 96px;
+  outline: none;
+}
+
+.portal-people__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.portal-people__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 52px;
+}
+
+.portal-people__title {
+  font-family: var(--portal-font-display);
+  font-size: clamp(56px, 8vw, 96px);
+  font-weight: 400;
+  line-height: 0.9;
+  color: var(--portal-blue-bright);
+  margin: 0;
+}
+
+.portal-people__subtitle {
+  font-family: var(--portal-font-sans);
+  font-size: clamp(20px, 2.5vw, 30px);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--portal-muted-light);
+  max-width: 544px;
+  margin: 0;
+}
+
+.portal-people__faculty-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 40px 52px;
+  margin-bottom: 52px;
+}
+
+.portal-people__team-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 210px);
+  justify-content: center;
+  gap: 44px 52px;
+}
+
+/* ── Member Card (Proportional sizing, Connect conditional) ── */
+.photo-card {
+  position: relative;
+  width: 210px;
+  height: 365px;
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.photo-card--no-connect {
+  height: 332px;
+}
+
+.photo-card:hover {
+  transform: translateY(-4px);
+}
+
+.photo-card__photo-slot {
+  position: absolute;
+  top: 31px;
+  left: 8%;
+  right: 9.5%;
+  background: var(--portal-slot-bg);
+  overflow: hidden;
+  z-index: 1;
+}
+
+.photo-card__photo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 18 / 19;
+  overflow: hidden;
+}
+
+.photo-card__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.photo-card__frame-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 332px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.photo-card__frame-img {
+  position: absolute;
+  left: -16.12%;
+  top: 0.07%;
+  width: 128.71%;
+  height: 100.19%;
+  max-width: none;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.photo-card__intro {
+  position: absolute;
+  left: 8.5%;
+  right: 11%;
+  top: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  z-index: 3;
+}
+
+.photo-card__name {
+  font-family: var(--portal-font-display);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.05;
+  color: var(--portal-dark);
+  margin: 0;
+}
+
+.photo-card__role {
+  font-family: var(--portal-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--portal-muted);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.photo-card__btn {
+  position: absolute;
+  left: 10%;
+  top: 306px;
+  width: 76.6%;
+  height: 59px;
+  z-index: 4;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+
+.photo-card__btn:hover {
+  transform: translateY(-2px);
+}
+
+.photo-card__btn-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.photo-card__btn-label {
+  position: relative;
+  z-index: 1;
+  font-family: var(--portal-font-pixel);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--portal-dark);
+}
+
+.portal-home-join-cta {
+  width: 100%;
+  background: var(--portal-surface-light);
+  padding: 64px 80px 72px;
+}
+
+.portal-home-join-cta__card {
+  max-width: 1120px;
+  margin: 0 auto;
+  background: var(--portal-parchment);
+  border: 3px solid var(--portal-dark);
+  box-shadow: 8px 8px 0 var(--portal-dark);
+  padding: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
+  align-items: center;
+  gap: 36px;
+}
+
+.portal-home-join-cta__copy,
+.portal-home-join-cta__actions {
+  min-width: 0;
+}
+
+.portal-home-join-cta__copy .membership-info__headline {
+  margin-top: 0;
+}
+
+.portal-home-join-cta__highlights {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--portal-dark);
+  font-family: var(--portal-font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.portal-home-join-cta__highlights li::before {
+  content: "✦";
+  margin-right: 10px;
+  color: var(--portal-blue);
+}
+
+.portal-home-join-cta__actions {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.portal-home-join-cta__note {
+  margin: 0;
+  color: var(--portal-dark);
+  font-family: var(--portal-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1140px) {
+  .portal-people {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .portal-people__team-grid {
+    grid-template-columns: repeat(2, 210px);
+    gap: 36px 40px;
+  }
+}
+
+@media (max-width: 960px) {
+  .portal-home-join-cta {
+    padding: 48px 20px;
+  }
+}
+
+@media (max-width: 680px) {
+  .portal-home-join-cta__card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px;
+  }
+}
+
+@media (max-width: 820px) {
+  .portal-people {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .portal-people__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 500px) {
+  .portal-people__faculty-grid,
+  .portal-people__team-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    gap: 20px 10px;
+  }
+  .photo-card {
+    width: 162px;
+    height: 286px;
+  }
+  .photo-card--no-connect {
+    height: 258px;
+  }
+  .photo-card__photo-slot {
+    top: 24px;
+  }
+  .photo-card__frame-wrap {
+    height: 258px;
+  }
+  .photo-card__intro {
+    top: 178px;
+  }
+  .photo-card__name {
+    font-size: 16px;
+  }
+  .photo-card__role {
+    font-size: 10px;
+  }
+  .photo-card__btn {
+    top: 238px;
+    height: 46px;
+  }
+  .photo-card__btn-label {
+    font-size: 18px;
+  }
+}

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check forbidden patterns
+        run: |
+          if grep -rnE 'TODO|FIXME|@ts-ignore|@ts-expect-error|eslint-disable|:\s*any\b|\bas\s+any\b|<any>' apps/ packages/ --exclude-dir=node_modules --exclude-dir=dist; then
+            echo 'Forbidden pattern detected'
+            exit 1
+          fi
+          if grep -rnE '#[0-9a-fA-F]{3,8}|rgb\(|rgba\(|animate-bounce' apps/web/src/ --exclude-dir=assets --exclude=tokens.css; then
+            echo 'Raw color or banned animation detected in UI code'
+            exit 1
+          fi
+
+      - name: Build shared package
+        run: pnpm --filter @iot-club/shared build
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Lint
+        run: pnpm -r lint
+
+      - name: Run unit & integration tests
+        run: pnpm -r test
+
+      - name: Build all workspaces
+        run: pnpm -r build
+
+      - name: Check dead code (Knip)
+        run: npx --yes knip --reporter compact
