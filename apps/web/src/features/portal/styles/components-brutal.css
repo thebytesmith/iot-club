@@ -4,9 +4,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 14px;
-  background: var(--portal-parchment);
-  border: 3px solid var(--portal-dark);
-  box-shadow: 5px 5px 0 var(--portal-dark);
+  background: var(--bg-surface, var(--portal-parchment));
+  border: 2px solid var(--border-strong, var(--portal-dark));
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 var(--shadow-hard, var(--portal-dark));
   padding: 18px;
   margin-bottom: 32px;
 }
@@ -23,7 +24,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
 }
 
 .brutal-input,
@@ -31,17 +32,23 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  background: var(--portal-white);
-  color: var(--portal-dark);
-  border: 2px solid var(--portal-dark);
+  background: var(--bg-surface, var(--portal-white));
+  color: var(--text-primary, var(--portal-dark));
+  border: 1.5px solid var(--border-strong, var(--portal-dark));
+  border-radius: 6px;
   font-family: var(--portal-font-mono);
   font-size: 14px;
+}
+
+.brutal-input::placeholder {
+  color: var(--text-placeholder, var(--portal-placeholder));
+  opacity: 1;
 }
 
 .brutal-input:focus-visible,
 .brutal-select:focus-visible,
 .brutal-btn:focus-visible {
-  outline: 3px solid var(--portal-focus);
+  outline: 2px solid var(--cta-primary-bg, var(--portal-focus));
   outline-offset: 2px;
 }
 
@@ -52,9 +59,11 @@
 }
 
 .brutal-card {
-  background: var(--portal-parchment);
-  border: 3px solid var(--portal-dark);
-  box-shadow: 6px 6px 0 var(--portal-dark);
+  background: var(--bg-surface, var(--portal-parchment));
+  color: var(--text-primary, var(--portal-dark));
+  border: 2px solid var(--border-strong, var(--portal-dark));
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 var(--shadow-hard, var(--portal-dark));
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -63,20 +72,24 @@
 }
 
 .brutal-card--white {
-  background: var(--portal-white);
+  background: var(--bg-surface, var(--portal-white));
 }
 
 .brutal-card__media {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border: 2px solid var(--portal-dark);
+  border: 1.5px solid var(--border-strong, var(--portal-dark));
+  border-radius: 6px;
 }
 
 .portal-media-placeholder {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border: 2px solid var(--portal-dark);
+  border: 1.5px solid var(--border-strong, var(--portal-dark));
+  border-radius: 6px;
+  background: var(--bg-surface-subtle, var(--portal-parchment));
+  color: var(--text-secondary, var(--portal-dark));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -86,34 +99,14 @@
   text-align: center;
 }
 
-.portal-media-placeholder--workshop {
-  background: var(--portal-navy);
-  color: var(--portal-offwhite);
-}
-
-.portal-media-placeholder--seminar {
-  background: var(--portal-blue);
-  color: var(--portal-white);
-}
-
-.portal-media-placeholder--competition {
-  background: var(--portal-yellow);
-  color: var(--portal-dark);
-}
-
-.portal-media-placeholder--meetup {
-  background: var(--portal-teal);
-  color: var(--portal-navy);
-}
-
-.portal-media-placeholder--session {
-  background: var(--portal-parchment);
-  color: var(--portal-dark);
-}
-
+.portal-media-placeholder--workshop,
+.portal-media-placeholder--seminar,
+.portal-media-placeholder--competition,
+.portal-media-placeholder--meetup,
+.portal-media-placeholder--session,
 .portal-media-placeholder--project {
-  background: var(--portal-navy);
-  color: var(--portal-offwhite);
+  background: var(--bg-surface-subtle, var(--portal-parchment));
+  color: var(--text-secondary, var(--portal-dark));
 }
 
 .portal-media-placeholder__tag {
@@ -145,9 +138,10 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border: 2px solid var(--portal-dark);
-  background: var(--portal-white);
-  color: var(--portal-dark);
+  border: var(--badge-border, 2px solid var(--portal-dark));
+  border-radius: 4px;
+  background: var(--bg-surface-subtle, var(--portal-white));
+  color: var(--text-primary, var(--portal-dark));
   font-family: var(--portal-font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -155,24 +149,25 @@
 }
 
 .brutal-pill--yellow {
-  background: var(--portal-yellow);
+  background: var(--badge-butter, var(--portal-yellow));
+  color: var(--badge-text, var(--portal-dark));
 }
 
 .brutal-pill--teal {
-  background: var(--portal-teal);
-  color: var(--portal-navy);
+  background: var(--badge-mint, var(--portal-teal));
+  color: var(--badge-text, var(--portal-navy));
 }
 
 .brutal-pill--navy {
-  background: var(--portal-navy);
-  color: var(--portal-white);
+  background: var(--badge-lavender, var(--portal-navy));
+  color: var(--badge-text, var(--portal-white));
 }
 
 .brutal-card__title {
   font-family: var(--portal-font-display-alt);
   font-size: 30px;
   line-height: 1.05;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   margin: 0;
 }
 
@@ -190,7 +185,7 @@
   font-family: var(--portal-font-sans);
   font-size: 15px;
   line-height: 1.55;
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
   margin: 0;
 }
 
@@ -200,7 +195,7 @@
   gap: 6px;
   font-family: var(--portal-font-mono);
   font-size: 12px;
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
 }
 
 .brutal-card__meta-row {
@@ -225,15 +220,18 @@
   gap: 8px;
   min-height: 44px;
   padding: 10px 18px;
-  border: 2px solid var(--portal-dark);
-  box-shadow: 4px 4px 0 var(--portal-dark);
-  background: var(--portal-yellow);
-  color: var(--portal-dark);
+  border: 2px solid var(--border-strong, var(--portal-dark));
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 var(--shadow-hard, var(--portal-dark));
+  background: var(--cta-primary-bg, var(--portal-yellow));
+  color: var(--cta-primary-text, var(--portal-dark));
   font-family: var(--portal-font-mono);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition:
     transform 0.12s ease,
@@ -241,18 +239,25 @@
 }
 
 .brutal-btn:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--portal-dark);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shadow-hard, var(--portal-dark));
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--shadow-hard, var(--portal-dark));
 }
 
 .brutal-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 .brutal-btn--secondary {
-  background: var(--portal-white);
-  color: var(--portal-dark);
+  background: var(--cta-secondary-bg, var(--portal-white));
+  color: var(--cta-secondary-text, var(--portal-dark));
 }
 
 .brutal-detail-layout {
@@ -269,7 +274,7 @@
   font-family: var(--portal-font-mono);
   font-size: 13px;
   font-weight: 700;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   text-decoration: none;
   margin-bottom: 20px;
   min-height: 44px;
@@ -283,7 +288,7 @@
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: var(--portal-backdrop);
+  background: var(--bg-scrim, var(--portal-backdrop));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -296,11 +301,12 @@
   max-width: 100%;
   max-height: 92dvh;
   overflow-y: auto;
-  background: var(--portal-dialog-bg);
-  border: 4px solid var(--portal-dark);
-  box-shadow: 8px 8px 0 var(--portal-dark);
+  background: var(--home-card-bg, var(--bg-surface, var(--portal-dialog-bg)));
+  border: 1.5px solid var(--home-join-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
   padding: 20px;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
 }
 
 @media (min-width: 768px) {
@@ -331,9 +337,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--portal-dark);
-  background: var(--portal-white);
-  color: var(--portal-dark);
+  border: 1.5px solid var(--home-card-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 8px;
+  background: var(--bg-surface-subtle, var(--portal-white));
+  color: var(--text-primary, var(--portal-dark));
   cursor: pointer;
 }
 

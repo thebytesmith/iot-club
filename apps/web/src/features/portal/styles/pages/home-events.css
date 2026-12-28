@@ -4,7 +4,8 @@
 .portal-events {
   position: relative;
   width: 100%;
-  background: var(--portal-teal);
+  background: var(--bg-surface-subtle);
+  border-top: 2px solid var(--border-strong);
   padding: 72px 80px 96px;
   outline: none;
 }
@@ -22,7 +23,7 @@
   font-family: var(--portal-font-jockey);
   font-size: clamp(28px, 3.2vw, 40px);
   font-weight: 400;
-  color: var(--portal-navy);
+  color: var(--text-primary);
   margin-bottom: 24px;
 }
 
@@ -37,6 +38,274 @@
   .portal-events-group__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 327px));
     justify-items: start;
+    align-items: stretch;
+  }
+}
+
+/* ── Soft Neo-Brutalist Home Event Card ──────────────────── */
+.portal-event-card {
+  width: min(100%, 327px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  background: var(--home-card-bg);
+  color: var(--text-primary);
+  border: 1.5px solid var(--home-card-border);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--home-card-shadow);
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.portal-event-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--home-card-shadow);
+}
+
+.portal-event-card__poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1.5px solid var(--home-card-border);
+  border-radius: 7px;
+  background: var(--home-thumb-fallback-bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.portal-event-card__photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portal-event-card:hover .portal-event-card__photo {
+  transform: scale(1.03);
+}
+
+.portal-event-card__photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background-color: var(--home-thumb-fallback-bg);
+  background-image:
+    linear-gradient(to right, var(--bg-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bg-grid-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: var(--home-thumb-fallback-text);
+}
+
+.portal-event-card__photo-badge {
+  font-family: var(--portal-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--home-thumb-fallback-text);
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  padding: 3px 9px;
+}
+
+.portal-event-card__date {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  min-width: 46px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--home-date-border);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--home-date-border);
+  font-family: var(--portal-font-mono);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.portal-event-card__date--upcoming {
+  background: var(--home-date-upcoming-bg);
+  color: var(--home-date-upcoming-text);
+}
+
+.portal-event-card__date--past {
+  background: var(--home-date-past-bg);
+  color: var(--home-date-past-text);
+}
+
+.portal-event-card__date-day {
+  font-size: 16px;
+}
+
+.portal-event-card__date-month {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+.portal-event-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.portal-event-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.portal-event-card__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--home-chip-border);
+  border-radius: 5px;
+  background: var(--home-chip-bg);
+  color: var(--home-chip-text);
+  font-family: var(--portal-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.portal-event-card__chip--upcoming {
+  background: var(--home-chip-upcoming-bg);
+}
+
+.portal-event-card__title {
+  margin: 0;
+  font-family: var(--portal-font-sans);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.portal-event-card__desc {
+  margin: 0;
+  font-family: var(--portal-font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.portal-event-card__opens {
+  margin: 0;
+  font-family: var(--portal-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portal-event-card__footer {
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.portal-event-card__action {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid var(--home-card-border);
+  border-radius: 7px;
+  box-shadow: 2px 2px 0 var(--home-card-shadow);
+  font-family: var(--portal-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.portal-event-card__action--upcoming {
+  background: var(--home-btn-upcoming-bg);
+  color: var(--home-btn-upcoming-text);
+}
+
+.portal-event-card__action--past {
+  background: var(--home-btn-past-bg);
+  color: var(--home-btn-past-text);
+}
+
+.portal-event-card__action svg {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portal-event-card__action:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--home-card-shadow);
+}
+
+.portal-event-card__action:hover svg {
+  transform: translateX(3px);
+}
+
+.portal-event-card__action:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--home-card-shadow);
+}
+
+.portal-event-card__action:focus-visible {
+  outline: 2px solid var(--cta-primary-bg);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-event-card,
+  .portal-event-card__photo,
+  .portal-event-card__action,
+  .portal-event-card__action svg {
+    transition: none;
+  }
+  .portal-event-card:hover,
+  .portal-event-card:hover .portal-event-card__photo,
+  .portal-event-card__action:hover,
+  .portal-event-card__action:hover svg,
+  .portal-event-card__action:active {
+    transform: none;
   }
 }
 

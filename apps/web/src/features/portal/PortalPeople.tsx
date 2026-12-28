@@ -2,9 +2,31 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Copy, ExternalLink, Mail, X } from "lucide-react";
 import type { HomePageConfigDto, HomePersonDto } from "@iot-club/shared";
-import buttonYellow from "../../assets/portal/button_y1.webp";
-import photoFrame from "../../assets/portal/photo_frame.webp";
 import { useAuth } from "../../lib/auth-store";
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function getRoleVariant(person: HomePersonDto): "faculty" | "lead" | "member" {
+  if (person.group === "faculty") return "faculty";
+  const role = person.role.toLowerCase();
+  if (
+    role.includes("lead") ||
+    role.includes("president") ||
+    role.includes("head") ||
+    role.includes("core") ||
+    role.includes("coordinator")
+  ) {
+    return "lead";
+  }
+  return "member";
+}
 
 function MemberCard({
   person,
@@ -19,13 +41,15 @@ function MemberCard({
       (person.email && person.email.trim().length > 0) ||
       (person.linkedinUrl && person.linkedinUrl.trim().length > 0),
     );
+  const hasPhoto = Boolean(person.imageUrl && person.imageUrl.trim().length > 0);
+  const roleVariant = getRoleVariant(person);
 
   return (
     <article
       className={`photo-card ${showConnect ? "" : "photo-card--no-connect"}`}
     >
-      <div className="photo-card__photo-slot">
-        <div className="photo-card__photo-frame relative w-full overflow-hidden">
+      <div className="photo-card__photo-frame relative w-full overflow-hidden">
+        {hasPhoto ? (
           <img
             src={person.imageUrl}
             alt={person.name}
@@ -33,41 +57,34 @@ function MemberCard({
             loading="lazy"
             draggable={false}
           />
-        </div>
-      </div>
-
-      <div className="photo-card__frame-wrap" aria-hidden="true">
-        <img
-          src={photoFrame}
-          alt=""
-          className="photo-card__frame-img"
-          draggable={false}
-        />
+        ) : (
+          <div className="photo-card__initials" aria-hidden="true">
+            {getInitials(person.name) || "?"}
+          </div>
+        )}
       </div>
 
       <div className="photo-card__intro">
+        <span className={`photo-card__role photo-card__role--${roleVariant}`}>
+          {person.role}
+        </span>
         <h3 className="photo-card__name">{person.name}</h3>
-        <p className="photo-card__role">{person.role}</p>
       </div>
 
       {showConnect ? (
-        <button
-          type="button"
-          className="photo-card__btn"
-          aria-label={`Connect with ${person.name}`}
-          onClick={() => {
-            onOpenConnect(person);
-          }}
-        >
-          <img
-            src={buttonYellow}
-            alt=""
-            className="photo-card__btn-bg"
-            aria-hidden="true"
-            draggable={false}
-          />
-          <span className="photo-card__btn-label">Connect</span>
-        </button>
+        <div className="photo-card__footer">
+          <button
+            type="button"
+            className="photo-card__btn"
+            aria-label={`Connect with ${person.name}`}
+            onClick={() => {
+              onOpenConnect(person);
+            }}
+          >
+            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Connect</span>
+          </button>
+        </div>
       ) : null}
     </article>
   );
@@ -138,7 +155,7 @@ export function PortalPeople({
         </div>
 
         {peopleSection.people.length === 0 ? (
-          <div className="portal-empty-box portal-empty-box--dark">
+          <div className="portal-empty-box">
             <p className="portal-empty-box__title">
               Team profiles are coming soon.
             </p>

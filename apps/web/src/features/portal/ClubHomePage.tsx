@@ -6,6 +6,7 @@ import {
 } from "@iot-club/shared";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
+import { useTheme } from "../../lib/theme-context";
 import { LoadingScreen } from "./LoadingScreen";
 import { PortalAboutProjects } from "./PortalAboutProjects";
 import { PortalEvents } from "./PortalEvents";
@@ -40,6 +41,7 @@ export function ClubHomePage({
   initialSection?: string | null;
   enableSplash?: boolean;
 }) {
+  const { theme } = useTheme();
   const [hasStarted, setHasStarted] = useState<boolean>(
     () => !enableSplash || hasStartedSession(),
   );
@@ -72,7 +74,7 @@ export function ClubHomePage({
   }
 
   return (
-    <div className="portal-page">
+    <div className="portal-page ui-soft-brutal" data-theme={theme}>
       <a
         href="#main-content"
         className="portal-skip-link portal-visually-hidden"

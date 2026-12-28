@@ -223,6 +223,7 @@
   --text-primary: #1C1917;
   --text-secondary: #57534E;
   --text-muted: #57534E;
+  --text-placeholder: #8A847A;
   --text-inverse: #1C1917;
 
   --border-strong: #1C1917;
@@ -327,6 +328,50 @@
   --scrollbar-thumb: #b6afa3;
   --scrollbar-thumb-hover: #7d786f;
   --scrollbar-thumb-active: #1C1917;
+
+  /* Home Page Event & Join Cards (Light Mode) */
+  --home-card-bg: #FAF7F2;
+  --home-card-border: #1F242E;
+  --home-card-shadow: #1F242E;
+  --home-card-divider: rgba(31, 36, 46, 0.14);
+  --home-join-border: #1F242E;
+  --home-join-shadow: #1F242E;
+  --home-join-panel-bg: #F3EEE5;
+  --home-thumb-fallback-bg: #253047;
+  --home-thumb-fallback-text: #FAF7F2;
+  --home-date-upcoming-bg: #EED06B;
+  --home-date-upcoming-text: #1C1F26;
+  --home-date-border: #1C1F26;
+  --home-date-past-bg: #E6E1D8;
+  --home-date-past-text: #3F464E;
+  --home-chip-bg: #DDD6F3;
+  --home-chip-border: #1F242E;
+  --home-chip-text: #1C1917;
+  --home-chip-upcoming-bg: #CBE8D5;
+  --home-btn-upcoming-bg: #9FC39E;
+  --home-btn-upcoming-text: #182019;
+  --home-btn-past-bg: #ECE7DE;
+  --home-btn-past-text: #1F242E;
+  --home-eyebrow-bg: #E8EFF9;
+  --home-eyebrow-border: #1F242E;
+  --home-eyebrow-shadow: #1F242E;
+  --home-eyebrow-text: #1F242E;
+  --home-logo-plate-bg: #FAF7F2;
+  --home-avatar-fallback-bg: #E4ECF7;
+  --home-role-faculty-bg: #CFE0F2;
+  --home-role-lead-bg: #C7E2C8;
+  --home-role-member-bg: #DDD6F3;
+  --portal-grid-size: 28px;
+  --portal-grid-glow-primary: rgba(56, 98, 176, 0.24);
+  --portal-grid-glow-secondary: rgba(92, 138, 102, 0.20);
+  --portal-grid-glow-tint: rgba(56, 98, 176, 0.03);
+  --portal-grid-mask-solid: #000;
+  --portal-grid-mask-mid: rgba(0, 0, 0, 0.45);
+  --portal-grid-mask-cursor-mid: rgba(0, 0, 0, 0.5);
+  --portal-pcb-trace: rgba(56, 98, 176, 0.72);
+  --portal-pcb-glow: rgba(56, 98, 176, 0.2);
+  --portal-pcb-pulse: #3862B0;
+  --portal-pcb-pad-fill: #FAF7F2;
   color-scheme: light;
 }
 
@@ -347,6 +392,7 @@
   --text-primary: #EAECEF;
   --text-secondary: #949BA6;
   --text-muted: #949BA6;
+  --text-placeholder: #646D7E;
   --text-inverse: #141815;
 
   --border-strong: #2F3542;
@@ -384,5 +430,45 @@
   --scrollbar-thumb: #333d56;
   --scrollbar-thumb-hover: #4c5b80;
   --scrollbar-thumb-active: #eed06b;
+
+  /* Home Page Event & Join Cards (Dark Mode) */
+  --home-card-bg: #1B202C;
+  --home-card-border: #343D52;
+  --home-card-shadow: #080B11;
+  --home-card-divider: #2A3244;
+  --home-join-border: #394359;
+  --home-join-shadow: #07090E;
+  --home-join-panel-bg: #151923;
+  --home-thumb-fallback-bg: #141926;
+  --home-thumb-fallback-text: #EAECEF;
+  --home-date-upcoming-bg: #E5C96E;
+  --home-date-upcoming-text: #1C1F26;
+  --home-date-border: #1C1F26;
+  --home-date-past-bg: #272E3E;
+  --home-date-past-text: #C5CCD8;
+  --home-chip-bg: rgba(168, 156, 224, 0.18);
+  --home-chip-border: #4A5572;
+  --home-chip-text: #EAECEF;
+  --home-chip-upcoming-bg: rgba(143, 179, 146, 0.22);
+  --home-btn-upcoming-bg: #A7C9A6;
+  --home-btn-upcoming-text: #182019;
+  --home-btn-past-bg: #252C3B;
+  --home-btn-past-text: #EAECEF;
+  --home-eyebrow-bg: #202736;
+  --home-eyebrow-border: #394359;
+  --home-eyebrow-shadow: #07090E;
+  --home-eyebrow-text: #C8D6EE;
+  --home-logo-plate-bg: #EFEAE0;
+  --home-avatar-fallback-bg: #242C3D;
+  --home-role-faculty-bg: rgba(140, 185, 232, 0.2);
+  --home-role-lead-bg: rgba(143, 179, 146, 0.22);
+  --home-role-member-bg: rgba(168, 156, 224, 0.2);
+  --portal-grid-glow-primary: rgba(116, 174, 255, 0.38);
+  --portal-grid-glow-secondary: rgba(159, 195, 158, 0.28);
+  --portal-grid-glow-tint: rgba(116, 174, 255, 0.04);
+  --portal-pcb-trace: rgba(116, 174, 255, 0.78);
+  --portal-pcb-glow: rgba(116, 174, 255, 0.24);
+  --portal-pcb-pulse: #A8D1FF;
+  --portal-pcb-pad-fill: #16191F;
   color-scheme: dark;
 }

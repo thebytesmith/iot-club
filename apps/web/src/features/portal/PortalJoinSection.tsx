@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import type { HomePageConfigDto } from "@iot-club/shared";
 import { useAuth } from "../../lib/auth-store";
 
@@ -19,6 +20,7 @@ export function PortalJoinSection({
     >
       <div className="portal-home-join-cta__card">
         <div className="portal-home-join-cta__copy">
+          <span className="portal-home-join-cta__eyebrow">Join the Club</span>
           <h2 id="home-join-cta-heading" className="membership-info__headline">
             {joinSection.title}
           </h2>
@@ -31,12 +33,19 @@ export function PortalJoinSection({
         </div>
 
         <div className="portal-home-join-cta__actions">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to="/join" className="brutal-btn">
-              Apply to Join
+          <div className="portal-home-join-cta__btn-stack">
+            <Link
+              to="/join"
+              className="portal-home-join-cta__btn portal-home-join-cta__btn--primary"
+            >
+              <span>Apply to Join</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             {!user ? (
-              <Link to="/login" className="brutal-btn brutal-btn--secondary">
+              <Link
+                to="/login"
+                className="portal-home-join-cta__btn portal-home-join-cta__btn--secondary"
+              >
                 Member Sign In
               </Link>
             ) : null}

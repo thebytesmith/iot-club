@@ -1,12 +1,19 @@
 /* Join Page: Membership Workflow & Application Form */
 
 .membership-info__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  margin: 0 0 14px;
+  border: 1px solid var(--home-chip-border, var(--border-strong));
+  border-radius: 6px;
+  background: var(--home-chip-bg, var(--badge-lavender));
+  color: var(--home-chip-text, var(--text-primary));
   font-family: var(--portal-font-mono);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: var(--portal-dark);
-  margin-bottom: 12px;
+  text-transform: uppercase;
 }
 
 .membership-info__headline {
@@ -14,7 +21,7 @@
   font-size: clamp(44px, 5.2vw, 64px);
   font-weight: 400;
   line-height: 0.94;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   margin: 0 0 18px;
 }
 
@@ -23,7 +30,7 @@
   font-size: 16px;
   font-weight: 500;
   line-height: 1.65;
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
   max-width: 460px;
   margin-bottom: 20px;
 }
@@ -35,9 +42,10 @@
   gap: 8px;
   font-family: var(--portal-font-mono);
   font-size: 13px;
-  color: var(--portal-dark);
-  background: var(--portal-parchment);
-  border: 2px solid var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
+  background: var(--home-join-panel-bg, var(--bg-surface-subtle, var(--portal-parchment)));
+  border: 1.5px solid var(--home-card-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 10px;
   padding: 14px 16px;
   margin-bottom: 20px;
 }
@@ -54,47 +62,58 @@
   align-items: center;
   min-height: 44px;
   padding: 8px 16px;
-  background: var(--portal-social-bg);
-  color: var(--portal-white);
-  border: 2px solid var(--portal-dark);
-  box-shadow: 3px 3px 0 var(--portal-dark);
+  background: var(--home-btn-upcoming-bg, var(--cta-primary-bg, var(--portal-social-bg)));
+  color: var(--home-btn-upcoming-text, var(--cta-primary-text, var(--portal-white)));
+  border: 1.5px solid var(--home-join-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 8px;
+  box-shadow: 2.5px 2.5px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
   font-family: var(--portal-font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   text-decoration: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.membership-info__auth-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
 }
 
 .membership-info__auth-btn--secondary {
-  background: var(--portal-white);
-  color: var(--portal-dark);
+  background: var(--bg-surface, var(--cta-secondary-bg, var(--portal-white)));
+  color: var(--text-primary, var(--cta-secondary-text, var(--portal-dark)));
 }
 
 .membership-info__event-cta {
   font-family: var(--portal-font-mono);
   font-size: 13px;
   font-weight: 500;
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
   margin: 0;
 }
 
 .membership-info__event-link {
   font-weight: 700;
-  color: var(--portal-danger-text);
+  color: var(--text-primary, var(--portal-danger-text));
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .membership-info__event-link:hover {
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
 }
 
 /* ── Application Form Card ────────────────────────────────── */
 .apply-card {
   position: relative;
   width: 100%;
-  background: var(--portal-parchment);
-  border: 4px solid var(--portal-dark);
-  box-shadow: 8px 8px 0 var(--portal-dark);
+  background: var(--home-card-bg, var(--bg-surface, var(--portal-parchment)));
+  color: var(--text-primary, var(--portal-dark));
+  border: 1.5px solid var(--home-join-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
   padding: 40px 28px 28px;
 }
 
@@ -107,10 +126,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--portal-yellow);
-  border: 2px solid var(--portal-dark);
-  box-shadow: 4px 4px 0 var(--portal-dark);
-  border-radius: 0;
+  background: var(--home-date-upcoming-bg, var(--portal-yellow));
+  border: 1.5px solid var(--home-date-border, var(--portal-dark));
+  border-radius: 6px;
+  box-shadow: 2.5px 2.5px 0 var(--home-date-border, var(--portal-dark));
 }
 
 .apply-card__pill-text {
@@ -119,7 +138,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--portal-dark);
+  color: var(--home-date-upcoming-text, var(--portal-dark));
   white-space: nowrap;
 }
 
@@ -128,7 +147,7 @@
   font-size: clamp(32px, 3.8vw, 42px);
   font-weight: 400;
   line-height: 1;
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   margin: 0 0 18px;
 }
 
@@ -155,17 +174,26 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: var(--portal-field-border);
+  color: var(--text-primary, var(--portal-field-border));
 }
 
 .apply-field__input-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  background: var(--portal-white);
-  border: 2px solid var(--portal-field-border);
+  background: var(--bg-surface-subtle, var(--portal-white));
+  border: 1.5px solid var(--home-card-border, var(--portal-field-border));
+  border-radius: 8px;
   min-height: 48px;
   padding: 0 12px;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.apply-field__input-wrap:focus-within {
+  border-color: var(--cta-primary-bg, var(--home-join-border));
+  box-shadow: 2px 2px 0 var(--home-join-shadow, var(--shadow-hard));
 }
 
 .apply-field__input-wrap--with-icon {
@@ -180,8 +208,14 @@
   width: 22px;
   height: 22px;
   object-fit: contain;
-  opacity: 0.4;
+  opacity: 0.55;
   pointer-events: none;
+}
+
+[data-theme="dark"] .apply-field__icon,
+.dark .apply-field__icon {
+  filter: invert(1);
+  opacity: 0.72;
 }
 
 .apply-field__input,
@@ -192,7 +226,7 @@
   background: transparent;
   font-family: var(--portal-font-mono);
   font-size: max(1rem, 15px);
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   outline: none;
 }
 
@@ -204,13 +238,14 @@
 
 .apply-field__input::placeholder,
 .apply-field__textarea::placeholder {
-  color: var(--portal-placeholder);
+  color: var(--text-placeholder, var(--portal-placeholder));
+  opacity: 1;
 }
 
 .apply-field__hint {
   font-family: var(--portal-font-mono);
   font-size: 11px;
-  color: var(--portal-hint);
+  color: var(--text-secondary, var(--portal-hint));
 }
 
 .apply-field__select-wrap {
@@ -223,12 +258,22 @@
   width: 100%;
   min-height: 48px;
   padding: 10px 38px 10px 12px;
-  background: var(--portal-white);
-  border: 2px solid var(--portal-field-border);
+  background: var(--bg-surface-subtle, var(--portal-white));
+  border: 1.5px solid var(--home-card-border, var(--portal-field-border));
+  border-radius: 8px;
   font-family: var(--portal-font-mono);
   font-size: max(1rem, 14px);
-  color: var(--portal-dark);
+  color: var(--text-primary, var(--portal-dark));
   cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.apply-field__select:focus-visible {
+  outline: none;
+  border-color: var(--cta-primary-bg, var(--home-join-border));
+  box-shadow: 2px 2px 0 var(--home-join-shadow, var(--shadow-hard));
 }
 
 .apply-field__chevron {
@@ -237,14 +282,14 @@
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
-  color: var(--portal-dark);
+  color: var(--text-secondary, var(--portal-dark));
 }
 
 .apply-field__error {
   font-family: var(--portal-font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: var(--portal-danger-text);
+  color: var(--dash-danger-text-on-surface, var(--portal-danger-text));
 }
 
 .apply-checkbox-row {
@@ -257,7 +302,7 @@
   width: 20px;
   height: 20px;
   margin-top: 2px;
-  accent-color: var(--portal-focus);
+  accent-color: var(--cta-primary-bg, var(--portal-focus));
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -266,7 +311,7 @@
   font-family: var(--portal-font-mono);
   font-size: 12px;
   line-height: 1.45;
-  color: var(--portal-field-border);
+  color: var(--text-secondary, var(--portal-field-border));
   cursor: pointer;
 }
 
@@ -274,9 +319,10 @@
   font-family: var(--portal-font-mono);
   font-size: 12px;
   line-height: 1.5;
-  color: var(--portal-navy);
-  background: var(--portal-white);
-  border: 2px solid var(--portal-dark);
+  color: var(--text-primary, var(--portal-navy));
+  background: var(--bg-surface-subtle, var(--portal-white));
+  border: 1.5px solid var(--home-card-border, var(--portal-dark));
+  border-radius: 8px;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -284,18 +330,18 @@
 }
 
 .apply-card__status--error {
-  color: var(--portal-danger-text);
-  border-color: var(--portal-danger-text);
+  color: var(--dash-danger-text-on-surface, var(--portal-danger-text));
+  border-color: var(--dash-danger-text-on-surface, var(--portal-danger-text));
 }
 
 .apply-card__submit {
   width: 100%;
-  min-height: 52px;
-  border: 2px solid var(--portal-dark);
-  box-shadow: 4px 4px 0 var(--portal-dark);
-  border-radius: 0;
-  background: var(--portal-yellow);
-  color: var(--portal-dark);
+  min-height: 50px;
+  border: 1.5px solid var(--home-join-border, var(--portal-dark));
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--home-join-shadow, var(--portal-dark));
+  background: var(--home-btn-upcoming-bg, var(--portal-yellow));
+  color: var(--home-btn-upcoming-text, var(--portal-dark));
   padding: 12px 20px;
   cursor: pointer;
   display: flex;
@@ -308,17 +354,17 @@
 }
 
 .apply-card__submit:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--portal-dark);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--home-join-shadow, var(--portal-dark));
 }
 
 .apply-card__submit:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--portal-dark);
+  box-shadow: 0 0 0 var(--home-join-shadow, var(--portal-dark));
 }
 
 .apply-card__submit:focus-visible {
-  outline: 3px solid var(--portal-focus);
+  outline: 2px solid var(--cta-primary-bg, var(--portal-focus));
   outline-offset: 2px;
 }
 
@@ -329,11 +375,11 @@
 
 .apply-card__submit-label {
   font-family: var(--portal-font-mono);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--portal-dark);
+  color: var(--home-btn-upcoming-text, var(--portal-dark));
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -347,16 +393,20 @@
 }
 
 .portal-join-workflow-card {
-  background: var(--portal-parchment);
-  border: 2px solid var(--portal-dark);
-  box-shadow: 6px 6px 0 var(--portal-dark);
+  background: var(--home-card-bg, var(--bg-surface, var(--portal-parchment)));
+  color: var(--text-primary, var(--portal-dark));
+  border: 1.5px solid var(--home-join-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
   padding: 24px 20px;
 }
 
 .portal-join-card-form {
-  background: var(--portal-parchment);
-  border: 2px solid var(--portal-dark);
-  box-shadow: 6px 6px 0 var(--portal-dark);
+  background: var(--home-card-bg, var(--bg-surface, var(--portal-parchment)));
+  color: var(--text-primary, var(--portal-dark));
+  border: 1.5px solid var(--home-join-border, var(--border-strong, var(--portal-dark)));
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--home-join-shadow, var(--shadow-hard, var(--portal-dark)));
   padding: 28px 20px;
 }
 

@@ -59,6 +59,12 @@
     color: var(--text-primary);
   }
 
+  .ui-soft-brutal input::placeholder,
+  .ui-soft-brutal textarea::placeholder {
+    color: var(--text-placeholder);
+    opacity: 1;
+  }
+
   :focus-visible {
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;

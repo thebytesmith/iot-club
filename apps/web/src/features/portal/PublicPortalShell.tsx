@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTheme } from "../../lib/theme-context";
 import { PortalFooter } from "./PortalFooter";
 import { PortalNavbar, type PortalRouteId } from "./PortalNavbar";
 import "./portal.css";
@@ -20,8 +21,9 @@ export function PublicPortalShell({
   heroAction?: ReactNode;
   children: ReactNode;
 }) {
+  const { theme } = useTheme();
   return (
-    <div className="portal-subpage portal-public">
+    <div className="portal-subpage portal-public ui-soft-brutal" data-theme={theme}>
       <a
         href="#public-main"
         className="portal-skip-link portal-visually-hidden"
