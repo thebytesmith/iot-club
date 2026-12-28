@@ -57,7 +57,8 @@ export function EventParticipationPaymentFields({
 				<img
 					src={event.paymentQrUrl}
 					alt={`UPI payment QR for ${event.title}`}
-					className="aspect-square h-36 w-36 rounded-md border border-line bg-white object-contain p-1"
+					className="aspect-square h-36 w-36 rounded-md border border-line object-contain p-1"
+					style={{ backgroundColor: "var(--bg-qr-canvas)" }}
 				/>
 			) : null}
 			{event.bankingName || event.upiId ? (

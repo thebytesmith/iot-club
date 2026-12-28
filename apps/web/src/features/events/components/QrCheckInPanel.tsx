@@ -81,7 +81,8 @@ export function MemberQrTicketCard({
 
 			<div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
 				<div
-					className="inline-flex shrink-0 rounded-lg bg-white p-4 shadow-sm"
+					className="inline-flex shrink-0 rounded-lg border border-line p-4"
+					style={{ backgroundColor: "var(--bg-qr-canvas)" }}
 					data-testid="qr-code-container"
 				>
 					<QRCodeSVG

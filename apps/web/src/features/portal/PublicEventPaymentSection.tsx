@@ -70,7 +70,8 @@ export function PublicEventPaymentInfo({ event }: { event: EventDto }) {
           <img
             src={event.paymentQrUrl}
             alt={`UPI QR code for ${event.title}`}
-            className="aspect-square h-40 w-40 shrink-0 rounded-md border border-line bg-white object-contain p-1"
+            className="aspect-square h-40 w-40 shrink-0 rounded-md border border-line object-contain p-1"
+            style={{ backgroundColor: "var(--bg-qr-canvas)" }}
           />
         ) : (
           <div className="flex aspect-square h-40 w-40 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-strong bg-surface p-3 text-center text-xs text-ink-muted">

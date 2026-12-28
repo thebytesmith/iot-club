@@ -343,7 +343,8 @@ export function PaymentConfigPanel({
 							<img
 								src={activeQrUrl}
 								alt="Event UPI payment QR code"
-								className="aspect-square h-40 w-40 rounded-md border border-line object-contain bg-white p-1"
+								className="aspect-square h-40 w-40 rounded-md border border-line object-contain p-1"
+								style={{ backgroundColor: "var(--bg-qr-canvas)" }}
 							/>
 						) : (
 							<div className="flex h-36 w-36 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-strong bg-subtle p-3 text-center text-xs text-ink-muted">

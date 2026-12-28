@@ -19,39 +19,16 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../lib/auth-store";
 import { formatNavbarDisplayName } from "../../lib/format-name";
+import { useTheme } from "../../lib/theme-context";
 import { StatusBadge } from "../ui/Primitives";
 import { getInitials, getVisibleSidebarSections } from "./app-nav-config";
-
-type DashboardTheme = "dark" | "light";
-const DASHBOARD_THEME_KEY = "iot-club-dash-theme";
-
-function readInitialTheme(): DashboardTheme {
-  try {
-    const saved = window.localStorage.getItem(DASHBOARD_THEME_KEY);
-    return saved === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<DashboardTheme>(readInitialTheme);
-
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next: DashboardTheme = prev === "dark" ? "light" : "dark";
-      try {
-        window.localStorage.setItem(DASHBOARD_THEME_KEY, next);
-      } catch {
-        // Ignore restricted storage
-      }
-      return next;
-    });
-  };
+  const { theme, toggleTheme } = useTheme();
 
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -164,7 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       data-theme={theme}
-      className="dashboard-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
+      className="ui-soft-brutal dashboard-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
     >
       <header className="dashboard-theme__header sticky top-0 z-30">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
@@ -255,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     role="menu"
                     aria-label="Account menu"
                     onKeyDown={handleMenuKeyDown}
-                    className="absolute right-0 z-50 mt-2 w-56 rounded-md border border-line-strong bg-surface py-1 shadow-lg"
+                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md border border-line-strong bg-surface py-1 shadow-lg"
                   >
                     <Link
                       ref={(el) => {

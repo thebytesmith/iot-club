@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { UserPublicDto, UserRole } from "@iot-club/shared";
 import { AuthContext, type AuthState } from "../../lib/auth-store";
+import { ThemeProvider } from "../../lib/theme-context";
 import { AppShell } from "./AppShell";
 
 function makeUser(role: UserRole, fullName = "Aarav Sharma"): UserPublicDto {
@@ -31,13 +32,15 @@ function renderShell(role: UserRole, fullName = "Aarav Sharma") {
   };
 
   render(
-    <AuthContext.Provider value={authValue}>
-      <MemoryRouter initialEntries={["/dashboard/events"]}>
-        <AppShell>
-          <div>Workspace Body</div>
-        </AppShell>
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <ThemeProvider>
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={["/dashboard/events"]}>
+          <AppShell>
+            <div>Workspace Body</div>
+          </AppShell>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </ThemeProvider>,
   );
 
   return { logoutMock };

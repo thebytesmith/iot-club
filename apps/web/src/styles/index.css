@@ -55,7 +55,6 @@
 
   html:has(.portal-page, .portal-public),
   html:has(.portal-page, .portal-public) body {
-    color-scheme: dark;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
   }

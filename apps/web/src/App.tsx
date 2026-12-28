@@ -22,6 +22,7 @@ import { AuthLayout } from "./features/auth/AuthLayout";
 import { AuthProvider } from "./lib/auth-context";
 import { useAuth } from "./lib/auth-store";
 import { buildLoginRedirectUrl } from "./lib/safe-next";
+import { ThemeProvider } from "./lib/theme-context";
 
 const AuditLogsPage = lazy(() =>
   import("./features/admin/AuditLogsPage").then((m) => ({
@@ -425,16 +426,18 @@ function AppRoutes() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ScrollToTop />
-        <ToastProvider>
-          <AuthProvider>
-            <AppRoutes />
-          </AuthProvider>
-        </ToastProvider>
-        <Analytics />
-        <SpeedInsights />
-      </BrowserRouter>
+      <ThemeProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <ToastProvider>
+            <AuthProvider>
+              <AppRoutes />
+            </AuthProvider>
+          </ToastProvider>
+          <Analytics />
+          <SpeedInsights />
+        </BrowserRouter>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
