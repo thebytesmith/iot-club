@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Copy, ExternalLink, Mail, X } from "lucide-react";
 import type { HomePageConfigDto, HomePersonDto } from "@iot-club/shared";
+import { InteractiveGridGlow } from "../../components/InteractiveGridGlow";
 import { useAuth } from "../../lib/auth-store";
 
 function getInitials(name: string): string {
@@ -146,6 +147,7 @@ export function PortalPeople({
       className="portal-people"
       aria-labelledby="people-heading"
     >
+      <InteractiveGridGlow />
       <div className="portal-people__inner">
         <div className="portal-people__header">
           <h2 id="people-heading" className="portal-people__title">
