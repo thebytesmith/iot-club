@@ -417,6 +417,8 @@ export function EventDetailPage() {
 					setMarkReasonTarget(null);
 					setMarkReason("");
 				}}
+				confirmOnClose
+				hasUnsavedChanges={Boolean(markReason.trim())}
 				title="Out-of-Window Mark Present"
 			>
 				<div className="space-y-4">

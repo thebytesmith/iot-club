@@ -21,6 +21,7 @@ import { OfflineBanner } from "../../components/ui/OfflineBanner";
 import {
   Button,
   Modal,
+  ModalCancelButton,
   StatusBadge,
 } from "../../components/ui/Primitives";
 import { useToast } from "../../components/ui/toast-context";
@@ -339,7 +340,7 @@ export function EventParticipationModal({
             <button
               type="button"
               className="brutal-btn brutal-btn--secondary"
-              onClick={handleClose}
+              onClick={requestPortalClose}
             >
               Cancel
             </button>
@@ -362,9 +363,7 @@ export function EventParticipationModal({
           </>
         ) : (
           <>
-            <Button variant="secondary" onClick={handleClose}>
-              Cancel
-            </Button>
+            <ModalCancelButton fallbackClose={handleClose} />
             <Button
               type="submit"
               disabled={

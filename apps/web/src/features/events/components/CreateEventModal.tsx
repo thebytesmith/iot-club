@@ -14,6 +14,7 @@ import {
 	Button,
 	Input,
 	Modal,
+	ModalCancelButton,
 	Select,
 	Textarea,
 } from "../../../components/ui/Primitives";
@@ -416,9 +417,7 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 				/>
 
 				<div className="flex justify-end gap-2 pt-2">
-					<Button variant="secondary" onClick={onClose}>
-						Cancel
-					</Button>
+					<ModalCancelButton fallbackClose={onClose} />
 					<Button type="submit" loading={createMutation.isPending}>
 						Create Draft Event
 					</Button>

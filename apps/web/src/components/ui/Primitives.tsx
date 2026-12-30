@@ -8,6 +8,7 @@ import {
 import {
   ModalRequestCloseContext,
   useModalDismissGuard,
+  useModalRequestClose,
 } from "./useModalDismissGuard";
 
 export function Button({
@@ -339,6 +340,28 @@ export function Modal({
         </p>
       </Modal>
     </ModalRequestCloseContext.Provider>
+  );
+}
+
+export function ModalCancelButton({
+  fallbackClose,
+  label = "Cancel",
+  disabled = false,
+}: {
+  fallbackClose: () => void;
+  label?: string;
+  disabled?: boolean;
+}) {
+  const requestClose = useModalRequestClose(fallbackClose);
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={disabled}
+      onClick={requestClose}
+    >
+      {label}
+    </Button>
   );
 }
 

@@ -16,6 +16,7 @@ import {
 	ErrorBanner,
 	Input,
 	Modal,
+	ModalCancelButton,
 	Select,
 	Textarea,
 } from "../../../components/ui/Primitives";
@@ -414,9 +415,11 @@ export function HackathonFormModal({
 			title={mode === "create" ? "Create Hackathon" : "Edit Hackathon"}
 			footer={
 				<div className="flex justify-end gap-2">
-					<Button variant="secondary" onClick={onClose}>
-						Discard
-					</Button>
+					<ModalCancelButton
+						fallbackClose={onClose}
+						label="Cancel"
+						disabled={submitting}
+					/>
 					<Button loading={submitting} onClick={handleSubmit}>
 						{submitting
 							? "Saving…"
