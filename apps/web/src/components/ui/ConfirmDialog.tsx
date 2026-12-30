@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button, Input } from "./Primitives";
 
-export type ConfirmDialogTone = "danger" | "warning" | "default";
+type ConfirmDialogTone = "danger" | "warning" | "default";
 
 export interface ConfirmDialogProps {
   open: boolean;
