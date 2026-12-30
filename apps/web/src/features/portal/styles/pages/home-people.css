@@ -245,6 +245,8 @@
 }
 
 .portal-home-join-cta__card {
+  position: relative;
+  z-index: 1;
   max-width: 1120px;
   margin: 0 auto;
   background: var(--home-card-bg);

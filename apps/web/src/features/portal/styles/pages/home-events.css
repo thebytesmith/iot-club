@@ -11,6 +11,8 @@
 }
 
 .portal-events__inner {
+  position: relative;
+  z-index: 1;
   max-width: 1120px;
   margin: 0 auto;
 }

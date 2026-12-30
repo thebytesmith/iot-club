@@ -237,3 +237,57 @@
     gap: 16px;
   }
 }
+
+/* ── Perfboard Dot-Paper Surface & Cursor Spotlight ──────── */
+.dot-paper-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.dot-paper-surface::before,
+.dot-paper-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-position: 0 0;
+  background-size: var(--portal-grid-size, 28px) var(--portal-grid-size, 28px);
+}
+
+.dot-paper-surface::before {
+  background-image: radial-gradient(
+    circle,
+    var(--dot-base-color) 1.15px,
+    transparent 1.25px
+  );
+}
+
+.dot-paper-surface::after {
+  background-image: radial-gradient(
+    circle,
+    var(--dot-highlight-color) 1.35px,
+    transparent 1.45px
+  );
+  -webkit-mask-image: radial-gradient(
+    210px circle at var(--dot-x, -999px) var(--dot-y, -999px),
+    var(--portal-grid-mask-solid) 0%,
+    var(--portal-grid-mask-mid) 45%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    210px circle at var(--dot-x, -999px) var(--dot-y, -999px),
+    var(--portal-grid-mask-solid) 0%,
+    var(--portal-grid-mask-mid) 45%,
+    transparent 78%
+  );
+  opacity: var(--dot-active, 0);
+  transition: opacity 260ms ease;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .dot-paper-surface::after {
+    display: none;
+  }
+}
