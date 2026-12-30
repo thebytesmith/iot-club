@@ -30,12 +30,12 @@ export function useModalDismissGuard({
   onClose: () => void;
 }) {
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
-  const scrimMouseDownRef = useRef(false);
+  const mouseDownInsideRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
       setConfirmCloseOpen(false);
-      scrimMouseDownRef.current = false;
+      mouseDownInsideRef.current = false;
     }
   }, [open]);
 
@@ -71,13 +71,13 @@ export function useModalDismissGuard({
   };
 
   const handleBackdropMouseDown = (e: React.MouseEvent<HTMLElement>) => {
-    scrimMouseDownRef.current = e.target === e.currentTarget;
+    mouseDownInsideRef.current = e.target !== e.currentTarget;
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLElement>) => {
-    const startedOnScrim = scrimMouseDownRef.current;
-    scrimMouseDownRef.current = false;
-    if (startedOnScrim && e.target === e.currentTarget) {
+    const startedInside = mouseDownInsideRef.current;
+    mouseDownInsideRef.current = false;
+    if (!startedInside && e.target === e.currentTarget) {
       requestClose();
     }
   };
