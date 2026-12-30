@@ -28,6 +28,8 @@ export const registerForEventSchema = z
   .object({
     utrNumber: optionalUpiReferenceSchema,
     nonRefundableAccepted: z.boolean().optional(),
+    eligibilityConfirmed: z.boolean().optional(),
+    department: z.string().trim().max(100).optional().or(z.literal("")),
     customAnswers: customAnswersSchema.optional(),
   })
   .strict();
@@ -61,6 +63,7 @@ export const participateInEventSchema = z
     notes: z.string().trim().max(500).optional().or(z.literal("")),
     utrNumber: optionalUpiReferenceSchema,
     nonRefundableAccepted: z.boolean().optional(),
+    eligibilityConfirmed: z.boolean().optional(),
     customAnswers: customAnswersSchema.optional(),
   })
   .strict();

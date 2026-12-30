@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import type { HackathonDto } from "@iot-club/shared";
+import { getEligibilityDisplayLabel, type HackathonDto } from "@iot-club/shared";
 import { Calendar, Layers, MapPin, Terminal } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
@@ -114,9 +114,7 @@ export function PublicHackathonsPage() {
                       : "Free Entry"}
                     </span>
                   <span className="brutal-pill brutal-pill--yellow">
-                    {hack.eligibility === "college"
-                      ? "College Level"
-                      : "Open to All"}
+                    {getEligibilityDisplayLabel(hack)}
                   </span>
                 </div>
 

@@ -23,6 +23,9 @@ export interface HackathonFormPayload {
   minTeamSize?: number;
   maxTeamSize?: number;
   eligibility?: HackathonEligibility;
+  eligibilityLabel?: string | null;
+  eligibilityNote?: string | null;
+  allowedDepartments?: string[];
   rubric?: Array<{
     key: string;
     label: string;

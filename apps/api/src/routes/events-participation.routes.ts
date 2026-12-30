@@ -74,6 +74,8 @@ eventsParticipationRouter.post(
       body.nonRefundableAccepted,
       body.customAnswers,
       req.file?.buffer,
+      body.eligibilityConfirmed,
+      body.department,
     );
     sendSuccess(res, 201, registration);
   }),

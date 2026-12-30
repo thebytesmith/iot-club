@@ -1,12 +1,66 @@
 import { Plus, Trash2 } from "lucide-react";
 import {
+  isDepartmentAllowed,
   normalizeIndianMobilePhone,
   type HackathonEligibility,
   type HackathonLeaderInput,
   type HackathonTeammateInput,
   type UserPublicDto,
 } from "@iot-club/shared";
-import { Button, Input } from "../../../components/ui/Primitives";
+import { Button, Input, Select } from "../../../components/ui/Primitives";
+
+function DepartmentBranchField({
+  value,
+  onChange,
+  allowedDepartments = [],
+  disabled = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  allowedDepartments?: string[] | undefined;
+  disabled?: boolean;
+}) {
+  if (allowedDepartments.length === 1) {
+    return (
+      <Input
+        label="Department / Branch *"
+        value={allowedDepartments[0]}
+        disabled
+        hint={`Open to ${allowedDepartments[0]} students`}
+      />
+    );
+  }
+  if (allowedDepartments.length > 1) {
+    return (
+      <Select
+        label="Department / Branch *"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+      >
+        <option value="">Select department...</option>
+        {allowedDepartments.map((dept) => (
+          <option key={dept} value={dept}>
+            {dept}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+  return (
+    <Input
+      label="Branch (optional)"
+      placeholder="CSE / ECE"
+      disabled={disabled}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+      }}
+    />
+  );
+}
 
 export interface LeaderFormState {
   fullName: string;
@@ -66,6 +120,7 @@ export function toHackathonLeaderInput(
 export function isLeaderFormValid(
   state: LeaderFormState,
   eligibility: HackathonEligibility = "open",
+  allowedDepartments: string[] = [],
 ): boolean {
   const digits = normalizeIndianMobilePhone(state.phone.trim());
   const enrollmentOk =
@@ -73,9 +128,13 @@ export function isLeaderFormValid(
       ? state.enrollmentNumber.trim().length >= 3
       : state.enrollmentNumber.trim().length === 0 ||
         state.enrollmentNumber.trim().length >= 3;
+  const deptOk =
+    allowedDepartments.length === 0 ||
+    isDepartmentAllowed(state.branch, allowedDepartments);
   return (
     state.fullName.trim().length >= 2 &&
     enrollmentOk &&
+    deptOk &&
     /^\d{10}$/.test(digits)
   );
 }
@@ -85,12 +144,14 @@ export function HackathonLeaderSection({
   onChange,
   profileUser,
   eligibility = "open",
+  allowedDepartments = [],
   disabled = false,
 }: {
   leader: LeaderFormState;
   onChange: (next: LeaderFormState) => void;
   profileUser?: UserPublicDto | null;
   eligibility?: HackathonEligibility;
+  allowedDepartments?: string[] | undefined;
   disabled?: boolean;
 }) {
   const isCollege = eligibility === "college";
@@ -167,14 +228,13 @@ export function HackathonLeaderSection({
           }}
         />
         <div className="grid grid-cols-2 gap-2">
-          <Input
-            label="Branch (optional)"
-            placeholder="CSE / ECE"
-            disabled={disabled}
+          <DepartmentBranchField
             value={leader.branch}
-            onChange={(e) => {
-              updateField("branch", e.target.value);
+            onChange={(val) => {
+              updateField("branch", val);
             }}
+            allowedDepartments={allowedDepartments}
+            disabled={disabled}
           />
           <Input
             label="Year (optional)"
@@ -235,6 +295,7 @@ export function toHackathonTeammateInputs(
 export function isRosterRowsValid(
   rows: RosterFormRow[],
   eligibility: HackathonEligibility = "open",
+  allowedDepartments: string[] = [],
 ): boolean {
   return rows.every((r) => {
     const enrollmentOk =
@@ -242,9 +303,13 @@ export function isRosterRowsValid(
         ? r.enrollmentNumber.trim().length >= 3
         : r.enrollmentNumber.trim().length === 0 ||
           r.enrollmentNumber.trim().length >= 3;
+    const deptOk =
+      allowedDepartments.length === 0 ||
+      isDepartmentAllowed(r.branch, allowedDepartments);
     return (
       r.fullName.trim().length >= 2 &&
       enrollmentOk &&
+      deptOk &&
       r.email.trim().includes("@") &&
       /^\d{10}$/.test(normalizeIndianMobilePhone(r.phone.trim()))
     );
@@ -257,6 +322,7 @@ export function HackathonRosterEditor({
   minTeamSize,
   maxTeamSize,
   eligibility = "open",
+  allowedDepartments = [],
   disabled = false,
 }: {
   rows: RosterFormRow[];
@@ -264,6 +330,7 @@ export function HackathonRosterEditor({
   minTeamSize: number;
   maxTeamSize: number;
   eligibility?: HackathonEligibility;
+  allowedDepartments?: string[] | undefined;
   disabled?: boolean;
 }) {
   const isCollege = eligibility === "college";
@@ -393,14 +460,13 @@ export function HackathonRosterEditor({
                   }}
                 />
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    label="Branch (optional)"
-                    placeholder="CSE / ECE"
-                    disabled={disabled}
+                  <DepartmentBranchField
                     value={row.branch}
-                    onChange={(e) => {
-                      updateRow(idx, "branch", e.target.value);
+                    onChange={(val) => {
+                      updateRow(idx, "branch", val);
                     }}
+                    allowedDepartments={allowedDepartments}
+                    disabled={disabled}
                   />
                   <Input
                     label="Year (optional)"

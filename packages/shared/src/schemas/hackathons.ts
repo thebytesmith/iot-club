@@ -13,6 +13,7 @@ import {
   type ProblemStatementsReleaseMode,
 } from "../enums.js";
 import {
+  allowedDepartmentsSchema,
   httpsUrlSchema,
   isoDateSchema,
   objectIdSchema,
@@ -20,6 +21,10 @@ import {
   optionalConfirmationLinkLabelCreateSchema,
   optionalConfirmationLinkLabelUpdateSchema,
   optionalConfirmationLinkUpdateSchema,
+  optionalEligibilityLabelCreateSchema,
+  optionalEligibilityLabelUpdateSchema,
+  optionalEligibilityNoteCreateSchema,
+  optionalEligibilityNoteUpdateSchema,
   type MediaAssetDto,
 } from "./common.js";
 import {
@@ -160,6 +165,9 @@ export const createHackathonSchema = z
     minTeamSize: z.coerce.number().int().min(1).max(10).default(1),
     maxTeamSize: z.coerce.number().int().min(1).max(10).default(4),
     eligibility: z.enum(HACKATHON_ELIGIBILITIES).default("open"),
+    eligibilityLabel: optionalEligibilityLabelCreateSchema,
+    eligibilityNote: optionalEligibilityNoteCreateSchema,
+    allowedDepartments: allowedDepartmentsSchema.optional(),
     rubric: z.array(rubricCriterionSchema).min(1).max(10),
     ...paymentConfigShape,
     tracks: hackathonTracksSchema.default([]),
@@ -250,6 +258,9 @@ export const updateHackathonSchema = z
     minTeamSize: z.coerce.number().int().min(1).max(10).optional(),
     maxTeamSize: z.coerce.number().int().min(1).max(10).optional(),
     eligibility: z.enum(HACKATHON_ELIGIBILITIES).optional(),
+    eligibilityLabel: optionalEligibilityLabelUpdateSchema,
+    eligibilityNote: optionalEligibilityNoteUpdateSchema,
+    allowedDepartments: allowedDepartmentsSchema.nullable().optional(),
     rubric: z.array(rubricCriterionSchema).min(1).max(10).optional(),
     requiresPayment: z.boolean().optional(),
     feeAmount: paymentConfigShape.feeAmount,
@@ -372,6 +383,7 @@ export const registerHackathonTeamSchema = z
   .object({
     utrNumber: optionalUpiReferenceSchema,
     nonRefundableAccepted: z.boolean().optional(),
+    eligibilityConfirmed: z.boolean().optional(),
   })
   .strict();
 
@@ -451,6 +463,9 @@ export interface HackathonDto {
   minTeamSize: number;
   maxTeamSize: number;
   eligibility: HackathonEligibility;
+  eligibilityLabel?: string;
+  eligibilityNote?: string;
+  allowedDepartments?: string[];
   rubric: Array<{
     key: string;
     label: string;

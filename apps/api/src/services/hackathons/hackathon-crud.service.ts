@@ -65,6 +65,9 @@ export async function createHackathon(
     minTeamSize: number;
     maxTeamSize: number;
     eligibility?: HackathonEligibility | undefined;
+    eligibilityLabel?: string | undefined;
+    eligibilityNote?: string | undefined;
+    allowedDepartments?: string[] | undefined;
     rubric: Array<{
       key: string;
       label: string;
@@ -143,6 +146,13 @@ export async function createHackathon(
     minTeamSize: input.minTeamSize,
     maxTeamSize: input.maxTeamSize,
     eligibility: input.eligibility ?? "open",
+    ...(input.eligibilityLabel
+      ? { eligibilityLabel: input.eligibilityLabel.trim() }
+      : {}),
+    ...(input.eligibilityNote
+      ? { eligibilityNote: input.eligibilityNote.trim() }
+      : {}),
+    allowedDepartments: input.allowedDepartments ?? [],
     rubric: input.rubric,
     requiresPayment,
     ...(requiresPayment && input.feeAmount != null
@@ -217,6 +227,9 @@ export async function updateHackathon(
     minTeamSize?: number | undefined;
     maxTeamSize?: number | undefined;
     eligibility?: HackathonEligibility | undefined;
+    eligibilityLabel?: string | null | undefined;
+    eligibilityNote?: string | null | undefined;
+    allowedDepartments?: string[] | null | undefined;
     rubric?:
       | Array<{ key: string; label: string; maxScore: number; weight: number }>
       | undefined;
@@ -507,6 +520,24 @@ export async function updateHackathon(
       }
     }
     hackathon.eligibility = input.eligibility;
+  }
+  if (input.eligibilityLabel !== undefined) {
+    if (input.eligibilityLabel === null || !input.eligibilityLabel.trim()) {
+      hackathon.set("eligibilityLabel", undefined);
+    } else {
+      hackathon.eligibilityLabel = input.eligibilityLabel.trim();
+    }
+  }
+  if (input.eligibilityNote !== undefined) {
+    if (input.eligibilityNote === null || !input.eligibilityNote.trim()) {
+      hackathon.set("eligibilityNote", undefined);
+    } else {
+      hackathon.eligibilityNote = input.eligibilityNote.trim();
+    }
+  }
+  if (input.allowedDepartments !== undefined) {
+    hackathon.allowedDepartments =
+      input.allowedDepartments === null ? [] : input.allowedDepartments;
   }
 
   await hackathon.save();

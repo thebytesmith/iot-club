@@ -34,6 +34,8 @@ export async function registerForEvent(
   nonRefundableAccepted?: boolean,
   customAnswers?: Record<string, string | boolean>,
   screenshotBuffer?: Buffer,
+  eligibilityConfirmed?: boolean,
+  department?: string,
 ): Promise<EventRegistrationDto> {
   if (actorRole === "admin" || actorRole === "core") {
     throw forbidden(
@@ -60,6 +62,11 @@ export async function registerForEvent(
         nonRefundableAccepted,
         customAnswers,
         uploadedScreenshot,
+        {
+          actorRole,
+          eligibilityConfirmed,
+          department,
+        },
       ),
     );
     if (registration.paymentStatus === "pending_verification") {

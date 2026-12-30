@@ -1,6 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getEligibilityDisplayLabel,
+  hasSpecificEligibility,
   OBJECT_ID_REGEX,
   type EventDto,
   type EventRegistrationDto,
@@ -25,6 +28,7 @@ import {
   StatusBadge,
 } from "../../components/ui/Primitives";
 import { RegisteredStatusButton } from "../../components/ui/RegisteredStatusButton";
+import { MembersOnlyNotice } from "../../components/ui/MembersOnlyNotice";
 import { EventBannerMedia } from "../../components/media/MediaPlaceholders";
 import { PublicPortalShell } from "./PublicPortalShell";
 import { PublicHackathonDetailPage } from "./PublicHackathonDetailPage";
@@ -39,6 +43,7 @@ export function PublicEventDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
 
   const isObjectId = slug ? OBJECT_ID_REGEX.test(slug) : false;
 
@@ -67,6 +72,14 @@ export function PublicEventDetailPage() {
   });
 
   const event = eventQuery.data;
+  useEffect(() => {
+    setEligibilityConfirmed(false);
+  }, [event?.id]);
+
+  const needsEligibilityConfirm = event ? hasSpecificEligibility(event) : false;
+  const isMembersOnlyBlocked = Boolean(
+    event && event.eligibility === "members_only" && user?.role !== "member",
+  );
 
   const myRegsQuery = useQuery({
     queryKey: ["registrations", "me"],
@@ -161,6 +174,9 @@ export function PublicEventDetailPage() {
               <span className="brutal-pill brutal-pill--navy">
                 {event.status}
               </span>
+              <span className="brutal-pill">
+                {getEligibilityDisplayLabel(event)}
+              </span>
               {event.requiresPayment && event.feeAmount != null ? (
                 <StatusBadge tone="accent">
                   <span className="tabular-nums">₹{event.feeAmount}</span>
@@ -174,8 +190,11 @@ export function PublicEventDetailPage() {
               {event.description}
             </p>
 
-            {event.requiresPayment ? (
-              <PublicEventPaymentInfo event={event} />
+            {event.requiresPayment && !isMembersOnlyBlocked ? (
+              <PublicEventPaymentInfo
+                event={event}
+                locked={needsEligibilityConfirm && !eligibilityConfirmed}
+              />
             ) : null}
 
             <EventExtendedDetailsSections event={event} />
@@ -254,8 +273,15 @@ export function PublicEventDetailPage() {
                 title="Registration closed"
                 description={`Registration closed on ${formatDateTime(event.registrationClosesAt)}.`}
               />
+            ) : isMembersOnlyBlocked ? (
+              <MembersOnlyNotice redirectTo={`/events/${event.slug}`} />
             ) : (
-              <PublicEventRegistrationForm event={event} slug={slug} />
+              <PublicEventRegistrationForm
+                event={event}
+                slug={slug}
+                eligibilityConfirmed={eligibilityConfirmed}
+                onEligibilityConfirmedChange={setEligibilityConfirmed}
+              />
             )}
           </aside>
         </div>

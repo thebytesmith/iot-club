@@ -1,7 +1,9 @@
-import type {
-  EventRegistrationDto,
-  ParticipationMode,
-  UserRole,
+import {
+  hasSpecificEligibility,
+  isDepartmentAllowed,
+  type EventRegistrationDto,
+  type ParticipationMode,
+  type UserRole,
 } from "@iot-club/shared";
 import { withTransaction } from "../db/connection.js";
 import { EventModel } from "../db/models/event.model.js";
@@ -46,6 +48,7 @@ export async function participateInEvent(
     notes?: string | undefined;
     utrNumber?: string | undefined;
     nonRefundableAccepted?: boolean | undefined;
+    eligibilityConfirmed?: boolean | undefined;
     customAnswers?: Record<string, string | boolean> | undefined;
   },
   meta: RequestMeta,
@@ -82,6 +85,10 @@ export async function participateInEvent(
           input.nonRefundableAccepted,
           input.customAnswers,
           uploadedScreenshot,
+          {
+            actorRole: actor.role,
+            eligibilityConfirmed: input.eligibilityConfirmed,
+          },
         ),
       );
       if (registration.paymentStatus === "pending_verification") {
@@ -124,6 +131,20 @@ export async function participateInEvent(
   const eventDoc = await EventModel.findById(eventId).lean();
   if (!eventDoc) {
     throw notFound("Event not found");
+  }
+  if (eventDoc.eligibility === "members_only") {
+    throw forbidden("Only IoT Club members can register for this event.");
+  }
+  if (
+    eventDoc.allowedDepartments.length > 0 &&
+    !isDepartmentAllowed(details?.organization, eventDoc.allowedDepartments)
+  ) {
+    throw badRequest(
+      "This event is only open to students from the listed departments.",
+    );
+  }
+  if (hasSpecificEligibility(eventDoc) && input.eligibilityConfirmed !== true) {
+    throw badRequest("Please tick the confirmation box before registering.");
   }
 
   const rawPassword = input.password?.trim() ?? "";

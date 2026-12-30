@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getEligibilityDisplayLabel,
   HACKATHON_STATUSES,
   type HackathonDto,
   type HackathonStatus,
@@ -195,12 +196,10 @@ export function HackathonsPage() {
                   <StatusBadge tone="neutral">Hackathon</StatusBadge>
                   <StatusBadge
                     tone={
-                      hack.eligibility === "college" ? "info" : "success"
+                      hack.eligibility === "open" ? "success" : "info"
                     }
                   >
-                    {hack.eligibility === "college"
-                      ? "College Level"
-                      : "Open to All"}
+                    {getEligibilityDisplayLabel(hack)}
                   </StatusBadge>
                   <StatusBadge tone="neutral">
                     <span className="tabular-nums">

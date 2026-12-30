@@ -1,8 +1,10 @@
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+	hasSpecificEligibility,
+	isDepartmentAllowed,
 	participateInEventSchema,
 	UPI_REFERENCE_ERROR,
 	UPI_REFERENCE_REGEX,
@@ -16,6 +18,7 @@ import { apiRequest, setAccessToken } from "../../lib/api-client";
 import { scrollToFirstFormError } from "../../lib/form-errors";
 import { useAuth } from "../../lib/auth-store";
 import { useToast } from "../../components/ui/toast-context";
+import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
 import { validateClientImageFile } from "../../components/media/media-utils";
 import { CustomRegistrationFieldsInput } from "../events/components/CustomRegistrationFieldsInput";
 import {
@@ -34,24 +37,57 @@ type PublicParticipateValues = z.input<typeof participateInEventSchema>;
 export function PublicEventRegistrationForm({
 	event,
 	slug,
+	eligibilityConfirmed: controlledConfirmed,
+	onEligibilityConfirmedChange,
 }: {
 	event: EventDto;
 	slug: string | undefined;
+	eligibilityConfirmed?: boolean;
+	onEligibilityConfirmedChange?: (checked: boolean) => void;
 }) {
 	const { user, setUser } = useAuth();
 	const queryClient = useQueryClient();
 	const { showErrorToast } = useToast();
 	const screenshotInputId = useId();
+	const eligibilityConfirmId = useId();
+
+	const allowedDepartments = useMemo(
+		() => event.allowedDepartments ?? [],
+		[event.allowedDepartments],
+	);
+	const needsEligibilityConfirm = hasSpecificEligibility(event);
 
 	const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
 	const [screenshotPreview, setScreenshotPreview] = useState<string | null>(
 		null,
 	);
 	const [screenshotError, setScreenshotError] = useState<string | null>(null);
+	const [localConfirmed, setLocalConfirmed] = useState(false);
+	const [eligibilityError, setEligibilityError] = useState<string | undefined>(
+		undefined,
+	);
 	const [customAnswers, setCustomAnswers] = useState<
 		Record<string, string | boolean>
 	>({});
 	const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
+
+	const eligibilityConfirmed = controlledConfirmed ?? localConfirmed;
+	const setEligibilityConfirmed = (checked: boolean) => {
+		setLocalConfirmed(checked);
+		onEligibilityConfirmedChange?.(checked);
+		if (checked) {
+			setEligibilityError(undefined);
+		}
+	};
+
+	const defaultDepartment =
+		allowedDepartments.length === 1
+			? allowedDepartments[0]
+			: user?.department &&
+				  (allowedDepartments.length === 0 ||
+						isDepartmentAllowed(user.department, allowedDepartments))
+				? user.department
+				: "";
 
 	const form = useForm<PublicParticipateValues>({
 		resolver: zodResolver(participateInEventSchema),
@@ -60,10 +96,17 @@ export function PublicEventRegistrationForm({
 			email: "",
 			password: "",
 			phone: "",
+			organization: defaultDepartment,
 			utrNumber: "",
 			nonRefundableAccepted: false,
 		},
 	});
+
+	useEffect(() => {
+		if (allowedDepartments.length === 1) {
+			form.setValue("organization", allowedDepartments[0]);
+		}
+	}, [allowedDepartments, form]);
 
 	const nonRefundableAccepted = Boolean(form.watch("nonRefundableAccepted"));
 
@@ -85,6 +128,10 @@ export function PublicEventRegistrationForm({
 			const trimmedEmail = values.email?.trim() ?? "";
 			const rawPassword = values.password ?? "";
 			const trimmedPhone = values.phone?.trim() ?? "";
+			const trimmedDepartment =
+				allowedDepartments.length === 1
+					? allowedDepartments[0]
+					: (values.organization?.trim() ?? "");
 			const trimmedUtr = values.utrNumber?.trim() ?? "";
 
 			const res = await apiRequest<ParticipateResponse>(
@@ -100,6 +147,8 @@ export function PublicEventRegistrationForm({
 								}
 							: {}),
 						...(trimmedPhone ? { phone: trimmedPhone } : {}),
+						...(trimmedDepartment ? { organization: trimmedDepartment } : {}),
+						...(needsEligibilityConfirm ? { eligibilityConfirmed: true } : {}),
 						...(Object.keys(customAnswers).length > 0
 							? {
 									customAnswers: buildCleanCustomAnswersPayload(
@@ -141,7 +190,17 @@ export function PublicEventRegistrationForm({
 		onSuccess: () => {
 			setScreenshotError(null);
 			setScreenshotFile(null);
-			form.reset();
+			setEligibilityConfirmed(false);
+			setEligibilityError(undefined);
+			form.reset({
+				fullName: "",
+				email: "",
+				password: "",
+				phone: "",
+				organization: allowedDepartments.length === 1 ? allowedDepartments[0] : "",
+				utrNumber: "",
+				nonRefundableAccepted: false,
+			});
 			setCustomAnswers({});
 			setCustomErrors({});
 			void queryClient.invalidateQueries({ queryKey: ["public-event", slug] });
@@ -191,6 +250,27 @@ export function PublicEventRegistrationForm({
 				});
 				hasManualError = true;
 			}
+		}
+
+		if (allowedDepartments.length > 0) {
+			const deptValue =
+				allowedDepartments.length === 1
+					? allowedDepartments[0]
+					: (values.organization?.trim() ?? "");
+			if (!isDepartmentAllowed(deptValue, allowedDepartments)) {
+				form.setError("organization", {
+					type: "manual",
+					message: "Please select an allowed department.",
+				});
+				hasManualError = true;
+			}
+		}
+
+		if (needsEligibilityConfirm && !eligibilityConfirmed) {
+			setEligibilityError("Please tick the confirmation box before registering.");
+			hasManualError = true;
+		} else {
+			setEligibilityError(undefined);
 		}
 
 		if (event.requiresPayment) {
@@ -361,6 +441,68 @@ export function PublicEventRegistrationForm({
 				) : null}
 			</div>
 
+			<div className="brutal-field">
+				<label htmlFor="ev-reg-dept" className="brutal-field__label">
+					Department {allowedDepartments.length > 0 ? "*" : "(optional)"}
+				</label>
+				{allowedDepartments.length === 1 ? (
+					<>
+						<input
+							id="ev-reg-dept"
+							type="text"
+							readOnly
+							className="brutal-input bg-subtle text-ink-secondary"
+							value={allowedDepartments[0]}
+						/>
+						<p className="text-xs text-ink-secondary">
+							Open to {allowedDepartments[0]} students
+						</p>
+					</>
+				) : allowedDepartments.length > 1 ? (
+					<select
+						id="ev-reg-dept"
+						className="brutal-select"
+						aria-invalid={
+							form.formState.errors.organization ? "true" : undefined
+						}
+						aria-describedby={
+							form.formState.errors.organization ? "ev-reg-dept-err" : undefined
+						}
+						{...form.register("organization")}
+					>
+						<option value="">Select department...</option>
+						{allowedDepartments.map((dept) => (
+							<option key={dept} value={dept}>
+								{dept}
+							</option>
+						))}
+					</select>
+				) : (
+					<input
+						id="ev-reg-dept"
+						type="text"
+						placeholder="e.g. School of Instrumentation (SOI)"
+						className="brutal-input"
+						aria-invalid={
+							form.formState.errors.organization ? "true" : undefined
+						}
+						aria-describedby={
+							form.formState.errors.organization ? "ev-reg-dept-err" : undefined
+						}
+						{...form.register("organization")}
+					/>
+				)}
+				{form.formState.errors.organization?.message ? (
+					<p
+						id="ev-reg-dept-err"
+						role="alert"
+						className="text-xs text-danger-text"
+					>
+						{form.formState.errors.organization.message}
+					</p>
+				) : null}
+			</div>
+
 			<CustomRegistrationFieldsInput
 				fields={event.registrationFields}
 				values={customAnswers}
@@ -473,10 +615,22 @@ export function PublicEventRegistrationForm({
 				</>
 			) : null}
 
+			{needsEligibilityConfirm ? (
+				<EligibilityConfirmBox
+					id={eligibilityConfirmId}
+					item={event}
+					checked={eligibilityConfirmed}
+					onChange={setEligibilityConfirmed}
+					disabled={registerMutation.isPending}
+					error={eligibilityError}
+				/>
+			) : null}
+
 			<button
 				type="submit"
 				disabled={
 					registerMutation.isPending ||
+					(needsEligibilityConfirm && !eligibilityConfirmed) ||
 					(event.requiresPayment && !nonRefundableAccepted)
 				}
 				className="brutal-btn w-full justify-center"

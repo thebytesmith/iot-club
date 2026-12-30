@@ -11,12 +11,13 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import type {
-  EventDto,
-  EventType,
-  HackathonDto,
-  HomePageConfigDto,
-  MediaAssetDto,
+import {
+  getEligibilityDisplayLabel,
+  type EventDto,
+  type EventType,
+  type HackathonDto,
+  type HomePageConfigDto,
+  type MediaAssetDto,
 } from "@iot-club/shared";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
@@ -57,6 +58,8 @@ interface HomePortalItem {
   venue?: string;
   banner?: MediaAssetDto | null;
   eventType?: EventType;
+  eligibility?: string;
+  eligibilityLabel?: string;
   detailPath: string;
   rawEvent?: EventDto;
 }
@@ -118,6 +121,9 @@ function EventPortalCard({
       <div className="portal-event-card__body">
         <div className="portal-event-card__badges">
           <span className="portal-event-card__chip">{categoryLabel}</span>
+          <span className="portal-event-card__chip">
+            {getEligibilityDisplayLabel(item)}
+          </span>
           {isUpcomingStatus ? (
             <span className="portal-event-card__chip portal-event-card__chip--upcoming">
               Upcoming
@@ -225,6 +231,10 @@ export function PortalEvents({
         venue: ev.venue,
         banner: ev.banner ?? null,
         eventType: ev.type,
+        ...(ev.eligibility ? { eligibility: ev.eligibility } : {}),
+        ...(ev.eligibilityLabel
+          ? { eligibilityLabel: ev.eligibilityLabel }
+          : {}),
         detailPath: `/events/${ev.id}`,
         rawEvent: ev,
       };
@@ -260,6 +270,10 @@ export function PortalEvents({
         registrationOpensAt: hack.registrationOpensAt,
         venue: hack.venue,
         banner: hack.banner ?? null,
+        eligibility: hack.eligibility,
+        ...(hack.eligibilityLabel
+          ? { eligibilityLabel: hack.eligibilityLabel }
+          : {}),
         detailPath: `/events/${hack.slug}`,
       };
       if (

@@ -6,10 +6,12 @@ import {
 	createEventSchema,
 	EVENT_MODES,
 	EVENT_TYPES,
+	parseAllowedDepartmentsInput,
 	type EventDto,
 } from "@iot-club/shared";
 import { apiRequest } from "../../../lib/api-client";
 import { scrollToFirstFormError } from "../../../lib/form-errors";
+import { EligibilityFields } from "../../../components/ui/EligibilityFields";
 import {
 	Button,
 	Input,
@@ -44,6 +46,7 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 	const [instructorOrg, setInstructorOrg] = useState("");
 	const [instructorBio, setInstructorBio] = useState("");
 	const [tracksText, setTracksText] = useState("");
+	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
 	const [extendedState, setExtendedState] =
 		useState<EventExtendedFormState>(EMPTY_EXTENDED_STATE);
 
@@ -57,6 +60,10 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 			isPublic: true,
 			coOrganizers: [],
 			capacity: 30,
+			eligibility: "open",
+			eligibilityLabel: "",
+			eligibilityNote: "",
+			allowedDepartments: [],
 			requiresPayment: false,
 			feeAmount: null,
 			upiId: null,
@@ -86,7 +93,12 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 			const payload: CreateEventFormValues = {
 				...values,
 				shortSummary: cleanOptional(values.shortSummary),
-				eligibility: cleanOptional(values.eligibility),
+				eligibility: values.eligibility,
+				eligibilityLabel: cleanOptional(values.eligibilityLabel),
+				eligibilityNote: cleanOptional(values.eligibilityNote),
+				allowedDepartments: parseAllowedDepartmentsInput(
+					allowedDepartmentsText,
+				),
 				venue: values.venue.trim(),
 				meetingUrl: cleanOptional(values.meetingUrl),
 				...(isWorkshopType
@@ -231,6 +243,7 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 			setInstructorOrg("");
 			setInstructorBio("");
 			setTracksText("");
+			setAllowedDepartmentsText("");
 			setExtendedState(EMPTY_EXTENDED_STATE);
 			form.reset();
 			void queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -307,11 +320,28 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 					error={form.formState.errors.description?.message}
 					{...form.register("description")}
 				/>
-				<Input
-					label="Eligibility"
-					placeholder="e.g., Open to all B.Tech students"
-					error={form.formState.errors.eligibility?.message}
-					{...form.register("eligibility")}
+				<EligibilityFields
+					eligibility={form.watch("eligibility") ?? "open"}
+					onEligibilityChange={(val) => {
+						form.setValue("eligibility", val, { shouldDirty: true });
+					}}
+					eligibilityLabel={form.watch("eligibilityLabel") ?? ""}
+					onEligibilityLabelChange={(val) => {
+						form.setValue("eligibilityLabel", val, { shouldDirty: true });
+					}}
+					eligibilityNote={form.watch("eligibilityNote") ?? ""}
+					onEligibilityNoteChange={(val) => {
+						form.setValue("eligibilityNote", val, { shouldDirty: true });
+					}}
+					allowedDepartmentsText={allowedDepartmentsText}
+					onAllowedDepartmentsTextChange={setAllowedDepartmentsText}
+					errors={{
+						eligibility: form.formState.errors.eligibility?.message,
+						eligibilityLabel: form.formState.errors.eligibilityLabel?.message,
+						eligibilityNote: form.formState.errors.eligibilityNote?.message,
+						allowedDepartments:
+							form.formState.errors.allowedDepartments?.message,
+					}}
 				/>
 				<EventBannerUploader
 					pendingFile={pendingBanner}

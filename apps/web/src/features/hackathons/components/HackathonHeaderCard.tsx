@@ -1,8 +1,9 @@
-import type {
-  HackathonDto,
-  HackathonStatus,
-  HackathonTeamDto,
-  UserRole,
+import {
+  getEligibilityDisplayLabel,
+  type HackathonDto,
+  type HackathonStatus,
+  type HackathonTeamDto,
+  type UserRole,
 } from "@iot-club/shared";
 import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { formatDateTime } from "../../../lib/format-date";
@@ -68,11 +69,9 @@ export function HackathonHeaderCard({
             </StatusBadge>
             <StatusBadge tone="neutral">Hackathon</StatusBadge>
             <StatusBadge
-              tone={hackathon.eligibility === "college" ? "info" : "success"}
+              tone={hackathon.eligibility === "open" ? "success" : "info"}
             >
-              {hackathon.eligibility === "college"
-                ? "College Level"
-                : "Open to All"}
+              {getEligibilityDisplayLabel(hackathon)}
             </StatusBadge>
             {hackathon.requiresPayment && hackathon.feeAmount != null ? (
               <StatusBadge tone="accent">

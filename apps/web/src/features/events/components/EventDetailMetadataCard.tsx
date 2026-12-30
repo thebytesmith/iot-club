@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import type {
-  EventDto,
-  EventRegistrationDto,
-  UserPublicDto,
+import {
+  getEligibilityDisplayLabel,
+  type EventDto,
+  type EventRegistrationDto,
+  type UserPublicDto,
 } from "@iot-club/shared";
 import {
   Calendar,
@@ -295,14 +296,22 @@ export function EventDetailMetadataCard({
       event.judgingRubric ||
       event.rulesUrl ? (
         <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 text-sm md:grid-cols-2">
-          {event.eligibility ? (
-            <div>
-              <p className="font-medium text-ink-primary">Eligibility</p>
-              <p className="mt-0.5 whitespace-pre-line text-xs text-ink-secondary">
-                {event.eligibility}
+          <div>
+            <p className="font-medium text-ink-primary">Who Can Join</p>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              {getEligibilityDisplayLabel(event)}
+            </p>
+            {event.eligibilityNote ? (
+              <p className="mt-0.5 whitespace-pre-line text-xs text-ink-muted">
+                {event.eligibilityNote}
               </p>
-            </div>
-          ) : null}
+            ) : null}
+            {event.allowedDepartments && event.allowedDepartments.length > 0 ? (
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Departments: {event.allowedDepartments.join(", ")}
+              </p>
+            ) : null}
+          </div>
           {event.instructor ? (
             <div>
               <p className="font-medium text-ink-primary">Instructor</p>

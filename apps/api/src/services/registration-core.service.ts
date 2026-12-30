@@ -1,16 +1,26 @@
 import mongoose, { type ClientSession } from "mongoose";
 import {
+  hasSpecificEligibility,
+  isDepartmentAllowed,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type EventParticipationDetailsDto,
   type EventRegistrationDto,
   type EventRegistrationFieldDto,
   type ParticipationMode,
+  type UserRole,
 } from "@iot-club/shared";
 import { EventRegistrationModel } from "../db/models/event-registration.model.js";
 import { EventModel } from "../db/models/event.model.js";
+import { UserModel } from "../db/models/user.model.js";
 import { type UploadedMediaAsset } from "../lib/cloudinary.js";
-import { conflict, notFound, validationError } from "../lib/errors.js";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  validationError,
+} from "../lib/errors.js";
 import { recordAuditLog } from "./audit.service.js";
 import type { RequestMeta } from "./auth.service.js";
 import { toRegistrationDto } from "./registration-queries.service.js";
@@ -105,6 +115,11 @@ export async function createEventRegistrationInTx(
   nonRefundableAccepted?: boolean,
   customAnswersInput?: Record<string, string | boolean>,
   uploadedScreenshot?: UploadedMediaAsset,
+  eligibilityInput?: {
+    actorRole?: UserRole | undefined;
+    eligibilityConfirmed?: boolean | undefined;
+    department?: string | undefined;
+  },
 ): Promise<EventRegistrationDto> {
   const event = await EventModel.findById(eventId).session(session);
   if (!event) {
@@ -120,6 +135,38 @@ export async function createEventRegistrationInTx(
   }
   if (now > event.registrationClosesAt || now > event.endsAt) {
     throw conflict("Registration window has closed for this event");
+  }
+
+  if (
+    event.eligibility === "members_only" &&
+    eligibilityInput?.actorRole !== "member"
+  ) {
+    throw forbidden("Only IoT Club members can register for this event.");
+  }
+
+  if (event.allowedDepartments.length > 0) {
+    let departmentToCheck =
+      eligibilityInput?.department?.trim() ||
+      participationDetails?.organization?.trim();
+    if (!departmentToCheck) {
+      const userDoc = await UserModel.findById(userId)
+        .select("department")
+        .session(session)
+        .lean();
+      departmentToCheck = userDoc?.department?.trim();
+    }
+    if (!isDepartmentAllowed(departmentToCheck, event.allowedDepartments)) {
+      throw badRequest(
+        "This event is only open to students from the listed departments.",
+      );
+    }
+  }
+
+  if (
+    hasSpecificEligibility(event) &&
+    eligibilityInput?.eligibilityConfirmed !== true
+  ) {
+    throw badRequest("Please tick the confirmation box before registering.");
   }
 
   const normalizedCustomAnswers = validateAndNormalizeCustomAnswers(

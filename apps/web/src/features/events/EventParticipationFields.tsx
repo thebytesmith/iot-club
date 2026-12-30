@@ -27,6 +27,7 @@ export function EventParticipationPaymentFields({
 	screenshotError,
 	onScreenshotSelect,
 	onClearScreenshot,
+	locked = false,
 }: {
 	event: EventDto;
 	form: UseFormReturn<ParticipateFormValues>;
@@ -36,9 +37,30 @@ export function EventParticipationPaymentFields({
 	screenshotError: string | null;
 	onScreenshotSelect: (e: ChangeEvent<HTMLInputElement>) => void;
 	onClearScreenshot: () => void;
+	locked?: boolean;
 }) {
 	if (!event.requiresPayment) {
 		return null;
+	}
+
+	if (locked) {
+		return (
+			<div className="space-y-2 rounded-md border border-line bg-subtle p-4">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<span className="text-sm font-semibold text-ink-primary">
+						{event.title} — UPI Payment
+					</span>
+					{event.feeAmount != null ? (
+						<StatusBadge tone="accent">
+							<span className="tabular-nums">₹{event.feeAmount}</span>
+						</StatusBadge>
+					) : null}
+				</div>
+				<p className="text-xs text-ink-secondary">
+					Tick the box above to show the payment QR.
+				</p>
+			</div>
+		);
 	}
 
 	return (
@@ -158,15 +180,64 @@ export function EventParticipationPaymentFields({
 	);
 }
 
+function DepartmentOrganizationField({
+	allowedDepartments = [],
+	form,
+	label,
+	placeholder,
+}: {
+	allowedDepartments?: string[] | undefined;
+	form: UseFormReturn<ParticipateFormValues>;
+	label: string;
+	placeholder: string;
+}) {
+	if (allowedDepartments.length === 1) {
+		return (
+			<Input
+				label={`${label} *`}
+				value={allowedDepartments[0]}
+				disabled
+				hint={`Open to ${allowedDepartments[0]} students`}
+			/>
+		);
+	}
+	if (allowedDepartments.length > 1) {
+		return (
+			<Select
+				label={`${label} *`}
+				error={form.formState.errors.organization?.message}
+				{...form.register("organization")}
+			>
+				<option value="">Select department...</option>
+				{allowedDepartments.map((dept) => (
+					<option key={dept} value={dept}>
+						{dept}
+					</option>
+				))}
+			</Select>
+		);
+	}
+	return (
+		<Input
+			label={label}
+			placeholder={placeholder}
+			error={form.formState.errors.organization?.message}
+			{...form.register("organization")}
+		/>
+	);
+}
+
 export function EventParticipationDetailFields({
 	user,
 	isCompetition,
 	participationMode,
+	allowedDepartments = [],
 	form,
 }: {
 	user: UserPublicDto | null;
 	isCompetition: boolean;
 	participationMode: string | undefined;
+	allowedDepartments?: string[] | undefined;
 	form: UseFormReturn<ParticipateFormValues>;
 }) {
 	return (
@@ -208,11 +279,11 @@ export function EventParticipationDetailFields({
 							error={form.formState.errors.phone?.message}
 							{...form.register("phone")}
 						/>
-						<Input
+						<DepartmentOrganizationField
+							allowedDepartments={allowedDepartments}
+							form={form}
 							label="College / Department"
 							placeholder="Institute or Department"
-							error={form.formState.errors.organization?.message}
-							{...form.register("organization")}
 						/>
 					</div>
 
@@ -231,11 +302,11 @@ export function EventParticipationDetailFields({
 						error={form.formState.errors.phone?.message}
 						{...form.register("phone")}
 					/>
-					<Input
+					<DepartmentOrganizationField
+						allowedDepartments={allowedDepartments}
+						form={form}
 						label="Department / Team Affiliation"
 						placeholder="School of Instrumentation"
-						error={form.formState.errors.organization?.message}
-						{...form.register("organization")}
 					/>
 				</div>
 			)}

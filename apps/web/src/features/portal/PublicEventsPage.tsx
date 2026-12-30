@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   EVENT_TYPES,
+  getEligibilityDisplayLabel,
   type EventDto,
   type EventRegistrationDto,
 } from "@iot-club/shared";
@@ -174,6 +175,9 @@ export function PublicEventsPage() {
                   </span>
                   <span className="brutal-pill brutal-pill--navy">
                     {event.status}
+                  </span>
+                  <span className="brutal-pill">
+                    {getEligibilityDisplayLabel(event)}
                   </span>
                   <span className="brutal-pill tabular-nums">
                     {event.requiresPayment && event.feeAmount != null

@@ -1,0 +1,221 @@
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { EventDto, HackathonDto } from "@iot-club/shared";
+import {
+  clearTestDatabase,
+  createTestContext,
+  createUserAndLogin,
+  destroyTestContext,
+  type TestContext,
+} from "./helpers/test-setup.js";
+
+describe("Modular Event & Hackathon Eligibility Controls", () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  afterAll(async () => {
+    await destroyTestContext(ctx);
+  });
+
+  beforeEach(async () => {
+    await clearTestDatabase(ctx);
+  });
+
+  it("enforces department_only, allowedDepartments, and eligibilityConfirmed on hackathon team registration", async () => {
+    const core = await createUserAndLogin(ctx.app, {
+      fullName: "Core Organizer",
+      email: "core.elig@iotclub.test",
+      role: "core",
+    });
+    const leader = await createUserAndLogin(ctx.app, {
+      fullName: "SOI Leader",
+      email: "leader.elig@iotclub.test",
+      role: "participant",
+    });
+
+    const now = Date.now();
+    const createRes = await request(ctx.app)
+      .post("/api/v1/hackathons")
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({
+        title: "Hack The Things SOI",
+        description: "Hardware build sprint for SOI students.",
+        venue: "SOI Seminar Hall",
+        startsAt: new Date(now + 86_400_000).toISOString(),
+        endsAt: new Date(now + 172_800_000).toISOString(),
+        registrationOpensAt: new Date(now - 3_600_000).toISOString(),
+        registrationClosesAt: new Date(now + 80_000_000).toISOString(),
+        submissionDeadline: new Date(now + 160_000_000).toISOString(),
+        minTeamSize: 1,
+        maxTeamSize: 4,
+        eligibility: "department_only",
+        eligibilityLabel: "SOI Students Only",
+        eligibilityNote: "Open to School of Instrumentation students only.",
+        allowedDepartments: ["School of Instrumentation (SOI)"],
+        rubric: [
+          { key: "innovation", label: "Innovation", maxScore: 10, weight: 1 },
+        ],
+        tracks: ["IoT"],
+      });
+
+    expect(createRes.status).toBe(201);
+    const hackathon = (createRes.body as { data: HackathonDto }).data;
+    expect(hackathon.eligibility).toBe("department_only");
+    expect(hackathon.eligibilityLabel).toBe("SOI Students Only");
+    expect(hackathon.allowedDepartments).toEqual([
+      "School of Instrumentation (SOI)",
+    ]);
+
+    const publishRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/status`)
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({ status: "registration_open" });
+    expect(publishRes.status).toBe(200);
+
+    // Reject non-matching department
+    const badDeptRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/teams`)
+      .set("Authorization", `Bearer ${leader.accessToken}`)
+      .send({
+        name: "Wrong Dept Team",
+        track: "IoT",
+        needsPowerSocket: false,
+        leader: {
+          fullName: "SOI Leader",
+          phone: "9876543210",
+          branch: "Computer Science",
+        },
+        roster: [],
+      });
+    expect(badDeptRes.status).toBe(400);
+
+    // Create team with matching department (case-insensitive)
+    const goodTeamRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/teams`)
+      .set("Authorization", `Bearer ${leader.accessToken}`)
+      .send({
+        name: "SOI Builders",
+        track: "IoT",
+        needsPowerSocket: false,
+        leader: {
+          fullName: "SOI Leader",
+          phone: "9876543210",
+          branch: "school of instrumentation (soi)",
+        },
+        roster: [],
+      });
+    expect(goodTeamRes.status).toBe(201);
+    const teamId = (goodTeamRes.body as { data: { id: string } }).data.id;
+
+    // Reject missing eligibilityConfirmed
+    const missingConfirmRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/teams/${teamId}/register`)
+      .set("Authorization", `Bearer ${leader.accessToken}`)
+      .send({});
+    expect(missingConfirmRes.status).toBe(400);
+
+    // Succeed with eligibilityConfirmed: true
+    const confirmRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/teams/${teamId}/register`)
+      .set("Authorization", `Bearer ${leader.accessToken}`)
+      .send({ eligibilityConfirmed: true });
+    expect(confirmRes.status).toBe(200);
+  });
+
+  it("enforces members_only, allowedDepartments, and backwards-compatible open events", async () => {
+    const core = await createUserAndLogin(ctx.app, {
+      fullName: "Core Organizer",
+      email: "core.ev@iotclub.test",
+      role: "core",
+    });
+    const member = await createUserAndLogin(ctx.app, {
+      fullName: "Club Member",
+      email: "member.ev@iotclub.test",
+      role: "member",
+    });
+    const participant = await createUserAndLogin(ctx.app, {
+      fullName: "External Participant",
+      email: "part.ev@iotclub.test",
+      role: "participant",
+    });
+
+    const now = Date.now();
+    const baseWindow = {
+      description: "Hands-on IoT lab workshop for students.",
+      type: "workshop",
+      mode: "in_person",
+      venue: "IoT Lab",
+      startsAt: new Date(now + 86_400_000).toISOString(),
+      endsAt: new Date(now + 90_000_000).toISOString(),
+      registrationOpensAt: new Date(now - 3_600_000).toISOString(),
+      registrationClosesAt: new Date(now + 80_000_000).toISOString(),
+    };
+
+    // 1. members_only event
+    const membersOnlyRes = await request(ctx.app)
+      .post("/api/v1/events")
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({
+        ...baseWindow,
+        title: "Members Only Lab",
+        eligibility: "members_only",
+      });
+    expect(membersOnlyRes.status).toBe(201);
+    const membersOnlyEvent = (membersOnlyRes.body as { data: EventDto }).data;
+
+    await request(ctx.app)
+      .post(`/api/v1/events/${membersOnlyEvent.id}/status`)
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({ status: "published" });
+
+    // Unauthenticated visitor rejected with 403
+    const unauthRes = await request(ctx.app)
+      .post(`/api/v1/events/${membersOnlyEvent.id}/participate`)
+      .send({
+        fullName: "Visitor",
+        email: "visitor@iotclub.test",
+        password: "StrongPassword123",
+        eligibilityConfirmed: true,
+      });
+    expect(unauthRes.status).toBe(403);
+
+    // Participant role rejected with 403
+    const partRes = await request(ctx.app)
+      .post(`/api/v1/events/${membersOnlyEvent.id}/register`)
+      .set("Authorization", `Bearer ${participant.accessToken}`)
+      .send({ eligibilityConfirmed: true });
+    expect(partRes.status).toBe(403);
+
+    // Approved member succeeds
+    const memRes = await request(ctx.app)
+      .post(`/api/v1/events/${membersOnlyEvent.id}/register`)
+      .set("Authorization", `Bearer ${member.accessToken}`)
+      .send({ eligibilityConfirmed: true });
+    expect(memRes.status).toBe(201);
+
+    // 2. Open event without new fields still registers without eligibilityConfirmed
+    const openRes = await request(ctx.app)
+      .post("/api/v1/events")
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({
+        ...baseWindow,
+        title: "Open Workshop",
+      });
+    expect(openRes.status).toBe(201);
+    const openEvent = (openRes.body as { data: EventDto }).data;
+
+    await request(ctx.app)
+      .post(`/api/v1/events/${openEvent.id}/status`)
+      .set("Authorization", `Bearer ${core.accessToken}`)
+      .send({ status: "published" });
+
+    const openRegRes = await request(ctx.app)
+      .post(`/api/v1/events/${openEvent.id}/register`)
+      .set("Authorization", `Bearer ${participant.accessToken}`)
+      .send({});
+    expect(openRegRes.status).toBe(201);
+  });
+});

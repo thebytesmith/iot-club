@@ -102,7 +102,14 @@ export async function createEvent(
           registeredCount: 0,
           waitlistEnabled: input.waitlistEnabled,
           waitlistCapacity: input.waitlistCapacity ?? null,
-          ...(input.eligibility ? { eligibility: input.eligibility } : {}),
+          eligibility: input.eligibility,
+          ...(input.eligibilityLabel
+            ? { eligibilityLabel: input.eligibilityLabel }
+            : {}),
+          ...(input.eligibilityNote
+            ? { eligibilityNote: input.eligibilityNote }
+            : {}),
+          allowedDepartments: input.allowedDepartments ?? [],
           attendancePoints: input.attendancePoints,
           requiresPayment: input.requiresPayment,
           ...(input.requiresPayment && input.feeAmount != null
