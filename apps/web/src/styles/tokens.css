@@ -390,6 +390,8 @@
   --portal-pcb-glow: rgba(56, 98, 176, 0.2);
   --portal-pcb-pulse: #3862B0;
   --portal-pcb-pad-fill: #FAF7F2;
+  --dot-base-color: rgba(22, 25, 31, 0.11);
+  --dot-highlight-color: rgba(22, 25, 31, 0.34);
   color-scheme: light;
 }
 
@@ -488,5 +490,7 @@
   --portal-pcb-glow: rgba(116, 174, 255, 0.24);
   --portal-pcb-pulse: #A8D1FF;
   --portal-pcb-pad-fill: #16191F;
+  --dot-base-color: rgba(246, 243, 236, 0.085);
+  --dot-highlight-color: rgba(163, 184, 153, 0.42);
   color-scheme: dark;
 }

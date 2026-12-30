@@ -23,6 +23,7 @@ import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { formatDateTime } from "../../lib/format-date";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
+import { useDotSpotlight } from "./useDotSpotlight";
 
 function formatBadgeDate(iso: string): { day: string; month: string } {
   const date = new Date(iso);
@@ -192,6 +193,7 @@ export function PortalEvents({
 }) {
   const [selectedEvent, setSelectedEvent] = useState<EventDto | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const dotRef = useDotSpotlight<HTMLElement>();
 
   const eventsQuery = useQuery({
     queryKey: ["public-home-events"],
@@ -316,9 +318,10 @@ export function PortalEvents({
 
   return (
     <section
+      ref={dotRef}
       id="events"
       tabIndex={-1}
-      className="portal-events"
+      className="portal-events dot-paper-surface"
       aria-labelledby="events-heading"
     >
       <div className="portal-events__inner">

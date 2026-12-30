@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { HomePageConfigDto } from "@iot-club/shared";
 import { useAuth } from "../../lib/auth-store";
+import { useDotSpotlight } from "./useDotSpotlight";
 
 export { MembershipApplicationView } from "./MembershipApplicationForm";
 
@@ -11,11 +12,13 @@ export function PortalJoinSection({
   joinSection: HomePageConfigDto["joinSection"];
 }) {
   const { user } = useAuth();
+  const dotRef = useDotSpotlight<HTMLElement>();
   return (
     <section
+      ref={dotRef}
       id="join"
       tabIndex={-1}
-      className="portal-home-join-cta"
+      className="portal-home-join-cta dot-paper-surface"
       aria-labelledby="home-join-cta-heading"
     >
       <div className="portal-home-join-cta__card">
