@@ -17,7 +17,6 @@ import {
 } from "@iot-club/shared";
 import blueBg from "../../assets/portal/blue_bg.webp";
 import { resolveAssetUrl } from "../../components/media/media-utils";
-import { formatDateTime } from "../../lib/format-date";
 import {
   applyParallaxScrub,
   getSlideLayers,
@@ -49,6 +48,42 @@ function formatSlideDateTime(iso: string): string {
     })
     .toUpperCase();
   return `${datePart}, ${timePart}`;
+}
+
+const NEAR_CYCLE_MS = 180 * 86_400_000;
+
+function formatHeroDeadline(
+  value: Date | string,
+  nowMs: number,
+  includeTime = true,
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  const nearCycle = Math.abs(date.getTime() - nowMs) < NEAR_CYCLE_MS;
+  const datePart = date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    ...(nearCycle ? {} : { year: "numeric" }),
+  });
+  if (!includeTime) {
+    return datePart;
+  }
+  const timePart = date
+    .toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    .toUpperCase();
+  return `${datePart}, ${timePart}`;
+}
+
+function shortenStageLabel(label: string): string {
+  return label
+    .replace(/\bRegistration\b/i, "Reg")
+    .replace(/\bSubmissions?\b/i, "Sub");
 }
 
 function getPrefersReducedMotion(): boolean {
@@ -586,46 +621,75 @@ export function HomeHeroSlideshow({
                 data-slide-content=""
                 className="portal-hero__slide-content"
               >
-                <span className="portal-hero__slide-badge">{slide.badge}</span>
-                {isCurrent ? (
-                  <h1 id="home-heading" className="portal-hero__slide-title">
-                    {slide.title}
-                  </h1>
-                ) : (
-                  <p className="portal-hero__slide-title" aria-hidden="true">
-                    {slide.title}
+                <div className="portal-hero__slide-header">
+                  <span className="portal-hero__slide-badge">{slide.badge}</span>
+                  {isCurrent ? (
+                    <h1 id="home-heading" className="portal-hero__slide-title">
+                      {slide.title}
+                    </h1>
+                  ) : (
+                    <p className="portal-hero__slide-title" aria-hidden="true">
+                      {slide.title}
+                    </p>
+                  )}
+                  <p className="portal-hero__slide-meta tabular-nums">
+                    {formatSlideDateTime(slide.startsAt)} &bull; {slide.venue}
                   </p>
-                )}
-                <p className="portal-hero__slide-meta tabular-nums">
-                  {formatSlideDateTime(slide.startsAt)} &bull; {slide.venue}
-                </p>
-                {activeStage ? (
-                  <p className="portal-hero__slide-stage tabular-nums">
-                    <span
-                      className="portal-hero__slide-stage-dot"
-                      aria-hidden="true"
-                    />
-                    <span className="portal-hero__slide-stage-desktop">
-                      {activeStage.label}:{" "}
-                      {formatDateTime(activeStage.endsAt)} IST
-                      {stageCountdown ? ` · ${stageCountdown}` : ""}
-                    </span>
-                    <span className="portal-hero__slide-stage-mobile">
-                      {activeStage.label}
-                      {stageCountdown
-                        ? ` · ${stageCountdown}`
-                        : ` · ${formatDateTime(activeStage.endsAt)}`}
-                    </span>
-                  </p>
-                ) : null}
-                <Link
-                  to={slide.ctaPath}
-                  className="portal-hero__slide-cta"
-                  tabIndex={isCurrent ? undefined : -1}
-                >
-                  <span>{slide.ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
+                </div>
+
+                <div className="portal-hero__slide-actions">
+                  {activeStage ? (
+                    <p className="portal-hero__slide-stage tabular-nums">
+                      <span
+                        className="portal-hero__slide-stage-dot"
+                        aria-hidden="true"
+                      />
+                      <span className="portal-hero__slide-stage-desktop">
+                        <span className="portal-hero__slide-stage-context">
+                          {activeStage.label}{" "}
+                          {formatHeroDeadline(activeStage.endsAt, nowMs, true)}
+                        </span>
+                        {stageCountdown ? (
+                          <>
+                            <span
+                              className="portal-hero__slide-stage-divider"
+                              aria-hidden="true"
+                            />
+                            <span className="portal-hero__slide-stage-countdown">
+                              {stageCountdown}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
+                      <span className="portal-hero__slide-stage-mobile">
+                        <span className="portal-hero__slide-stage-context">
+                          {shortenStageLabel(activeStage.label)}{" "}
+                          {formatHeroDeadline(activeStage.endsAt, nowMs, true)}
+                        </span>
+                        {stageCountdown ? (
+                          <>
+                            <span
+                              className="portal-hero__slide-stage-divider"
+                              aria-hidden="true"
+                            />
+                            <span className="portal-hero__slide-stage-countdown">
+                              {stageCountdown}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
+                    </p>
+                  ) : null}
+
+                  <Link
+                    to={slide.ctaPath}
+                    className="portal-hero__slide-cta"
+                    tabIndex={isCurrent ? undefined : -1}
+                  >
+                    <span>{slide.ctaLabel}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
             </div>
           );
