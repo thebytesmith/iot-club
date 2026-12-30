@@ -94,22 +94,29 @@
   --portal-font-proza: "Proza Libre", sans-serif;
 
   /* Hero Slideshow Overlay & Controls */
-  --portal-hero-slide-scrim: radial-gradient(
-    ellipse 74% 64% at 50% 50%,
-    rgba(14, 16, 22, 0.68) 0%,
-    rgba(14, 16, 22, 0.36) 58%,
-    rgba(14, 16, 22, 0.06) 100%
-  );
+  --portal-hero-slide-scrim:
+    linear-gradient(
+      to bottom,
+      rgba(14, 16, 22, 0.45) 0%,
+      rgba(14, 16, 22, 0) 24%
+    ),
+    linear-gradient(
+      to top,
+      rgba(14, 16, 22, 0.9) 0%,
+      rgba(14, 16, 22, 0.72) 28%,
+      rgba(14, 16, 22, 0.28) 54%,
+      rgba(14, 16, 22, 0) 76%
+    );
   --portal-hero-badge-bg: rgba(18, 20, 26, 0.68);
   --portal-hero-badge-border: rgba(246, 243, 236, 0.24);
-  --portal-hero-stage-bg: rgba(18, 20, 26, 0.78);
-  --portal-hero-stage-border: rgba(246, 243, 236, 0.18);
-  --portal-hero-stage-shadow: 0 2px 0 rgba(10, 12, 16, 0.48);
+  --portal-hero-stage-bg: rgba(18, 20, 26, 0.8);
+  --portal-hero-stage-border: rgba(246, 243, 236, 0.2);
+  --portal-hero-stage-shadow: 0 2px 0 rgba(10, 12, 16, 0.5);
   --portal-hero-stage-dot: #eed06b;
-  --portal-hero-stage-context: rgba(246, 243, 236, 0.78);
+  --portal-hero-stage-context: rgba(246, 243, 236, 0.8);
   --portal-hero-stage-divider: rgba(246, 243, 236, 0.22);
   --portal-hero-title-shadow: 0 4px 20px rgba(10, 12, 16, 0.48);
-  --portal-hero-meta-color: rgba(246, 243, 236, 0.9);
+  --portal-hero-meta-color: rgba(246, 243, 236, 0.88);
   --portal-hero-meta-shadow: 0 1px 12px rgba(10, 12, 16, 0.6);
   --portal-hero-slide-control-bg: rgba(16, 22, 38, 0.72);
   --portal-hero-slide-control-border: rgba(255, 255, 255, 0.28);
