@@ -95,11 +95,13 @@
 
   /* Hero Slideshow Overlay & Controls */
   --portal-hero-slide-scrim: radial-gradient(
-    ellipse 68% 58% at 50% 50%,
-    rgba(14, 16, 22, 0.72) 0%,
-    rgba(14, 16, 22, 0.4) 56%,
-    rgba(14, 16, 22, 0.08) 100%
+    ellipse 74% 64% at 50% 50%,
+    rgba(14, 16, 22, 0.68) 0%,
+    rgba(14, 16, 22, 0.36) 58%,
+    rgba(14, 16, 22, 0.06) 100%
   );
+  --portal-hero-badge-bg: rgba(18, 20, 26, 0.68);
+  --portal-hero-badge-border: rgba(246, 243, 236, 0.24);
   --portal-hero-stage-bg: rgba(18, 20, 26, 0.78);
   --portal-hero-stage-border: rgba(246, 243, 236, 0.18);
   --portal-hero-stage-shadow: 0 2px 0 rgba(10, 12, 16, 0.48);
