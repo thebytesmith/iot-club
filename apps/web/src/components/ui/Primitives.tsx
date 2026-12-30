@@ -1,20 +1,14 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type ButtonHTMLAttributes,
-  type InputHTMLAttributes,
-  type ReactNode,
-  type SelectHTMLAttributes,
-  type TextareaHTMLAttributes,
-} from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertCircle, Inbox, Loader2, RefreshCw, X } from "lucide-react";
 import {
   buttonClasses,
   type ButtonSize,
   type ButtonVariant,
 } from "./button-classes";
+import {
+  ModalRequestCloseContext,
+  useModalDismissGuard,
+} from "./useModalDismissGuard";
 
 export function Button({
   variant = "primary",
@@ -24,14 +18,17 @@ export function Button({
   className = "",
   children,
   type = "button",
+  ref,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || loading}
       className={`${buttonClasses({ variant, size, className })} disabled:cursor-not-allowed disabled:opacity-50`}
@@ -238,24 +235,40 @@ export function Modal({
   confirmOnClose?: boolean;
   hasUnsavedChanges?: boolean;
 }) {
-  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const isDirty = confirmOnClose && hasUnsavedChanges;
+  const {
+    confirmCloseOpen,
+    requestClose,
+    cancelDiscard,
+    confirmDiscard,
+    handleBackdropMouseDown,
+    handleBackdropClick,
+  } = useModalDismissGuard({
+    open,
+    isDirty,
+    onClose,
+  });
+  const keepEditingRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!open) setConfirmCloseOpen(false);
-  }, [open]);
-
-  const requestClose = useCallback(() => {
-    if (confirmOnClose && hasUnsavedChanges) {
-      setConfirmCloseOpen(true);
-      return;
-    }
-    onClose();
-  }, [confirmOnClose, hasUnsavedChanges, onClose]);
+    if (!open || !confirmCloseOpen) return undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      keepEditingRef.current?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [open, confirmCloseOpen]);
 
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (confirmCloseOpen) {
+          e.stopPropagation();
+          cancelDiscard();
+          return;
+        }
         requestClose();
       }
     };
@@ -263,25 +276,22 @@ export function Modal({
     return () => {
       window.removeEventListener("keydown", handleKey);
     };
-  }, [open, requestClose]);
+  }, [open, confirmCloseOpen, cancelDiscard, requestClose]);
 
   if (!open) {
     return null;
   }
 
   return (
-    <>
+    <ModalRequestCloseContext.Provider value={requestClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-hidden={confirmCloseOpen || undefined}
         aria-label={title}
         className={`modal-scrim fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4 ${confirmCloseOpen ? "invisible" : ""}`}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) {
-            requestClose();
-          }
-        }}
+        onMouseDown={handleBackdropMouseDown}
+        onClick={handleBackdropClick}
       >
         <div className="modal-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line-strong bg-surface lg:max-w-3xl">
           <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
@@ -307,37 +317,28 @@ export function Modal({
       </div>
       <Modal
         open={confirmCloseOpen}
-        onClose={() => {
-          setConfirmCloseOpen(false);
-        }}
+        onClose={cancelDiscard}
         title="Discard unsaved changes?"
         footer={
           <div className="flex justify-end gap-2">
             <Button
+              ref={keepEditingRef}
               variant="secondary"
-              onClick={() => {
-                setConfirmCloseOpen(false);
-              }}
+              onClick={cancelDiscard}
             >
               Keep Editing
             </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setConfirmCloseOpen(false);
-                onClose();
-              }}
-            >
+            <Button variant="danger" onClick={confirmDiscard}>
               Discard Changes
             </Button>
           </div>
         }
       >
         <p className="text-sm text-ink-secondary">
-          You have unsaved changes. Discard them and close this form?
+          You have edits that haven&apos;t been saved yet.
         </p>
       </Modal>
-    </>
+    </ModalRequestCloseContext.Provider>
   );
 }
 
