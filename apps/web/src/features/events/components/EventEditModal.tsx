@@ -15,6 +15,7 @@ import {
 	Button,
 	Input,
 	Modal,
+	ModalCancelButton,
 	Select,
 	Textarea,
 } from "../../../components/ui/Primitives";
@@ -244,9 +245,7 @@ export function EventEditModal({
 			title="Edit Event"
 			footer={
 				<div className="flex justify-end gap-2">
-					<Button type="button" variant="secondary" onClick={onClose}>
-						Cancel
-					</Button>
+					<ModalCancelButton fallbackClose={onClose} />
 					<Button type="submit" form={editFormId} loading={updatingEvent}>
 						Save Changes
 					</Button>

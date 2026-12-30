@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   DEFAULT_FOOTER_LINKS,
@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from "../../../components/ui/Primitives";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 
 export function JoinFooterTab({
   draft,
@@ -22,6 +23,12 @@ export function JoinFooterTab({
   draft: UpdateHomePageConfigInput;
   setDraft: Dispatch<SetStateAction<UpdateHomePageConfigInput>>;
 }) {
+  const [confirmRemove, setConfirmRemove] = useState<{
+    kind: "footer" | "social";
+    index: number;
+    label: string;
+  } | null>(null);
+
   const addSocialLink = () => {
     setDraft((prev) => ({
       ...prev,
@@ -294,7 +301,11 @@ export function JoinFooterTab({
                       aria-label={`Remove ${link.label}`}
                       disabled={draft.footer.links.length <= 1}
                       onClick={() => {
-                        removeFooterLink(idx);
+                        setConfirmRemove({
+                          kind: "footer",
+                          index: idx,
+                          label: link.label || "this link",
+                        });
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -396,7 +407,11 @@ export function JoinFooterTab({
                       variant="danger"
                       aria-label={`Delete ${link.label}`}
                       onClick={() => {
-                        removeSocialLink(idx);
+                        setConfirmRemove({
+                          kind: "social",
+                          index: idx,
+                          label: link.label || "this channel",
+                        });
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -408,6 +423,28 @@ export function JoinFooterTab({
           </div>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={confirmRemove !== null}
+        title={
+          confirmRemove ? `Remove "${confirmRemove.label}"?` : "Remove item?"
+        }
+        description="This will remove the item from the Home page footer configuration."
+        confirmLabel="Remove"
+        onCancel={() => {
+          setConfirmRemove(null);
+        }}
+        onConfirm={() => {
+          if (confirmRemove) {
+            if (confirmRemove.kind === "footer") {
+              removeFooterLink(confirmRemove.index);
+            } else {
+              removeSocialLink(confirmRemove.index);
+            }
+            setConfirmRemove(null);
+          }
+        }}
+      />
     </div>
   );
 }

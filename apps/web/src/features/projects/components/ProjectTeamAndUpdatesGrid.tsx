@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ProjectMembershipDto, ProjectUpdateDto } from "@iot-club/shared";
 import { formatDateTime } from "../../../lib/format-date";
 import {
@@ -12,6 +13,7 @@ import {
   StatusBadge,
   Textarea,
 } from "../../../components/ui/Primitives";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 
 interface ProjectTeamAndUpdatesGridProps {
   visibleMemberships: ProjectMembershipDto[];
@@ -62,6 +64,10 @@ export function ProjectTeamAndUpdatesGrid({
   postUpdatePending,
   onPostUpdate,
 }: ProjectTeamAndUpdatesGridProps) {
+  const [rejectTarget, setRejectTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Card className="space-y-4">
@@ -130,7 +136,10 @@ export function ProjectTeamAndUpdatesGrid({
                           size="sm"
                           loading={reviewRequestPending}
                           onClick={() => {
-                            onRejectRequest(reqItem.id);
+                            setRejectTarget({
+                              id: reqItem.id,
+                              name: reqItem.user?.fullName ?? reqItem.userId,
+                            });
                           }}
                         >
                           Reject
@@ -236,6 +245,28 @@ export function ProjectTeamAndUpdatesGrid({
           </div>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={rejectTarget !== null}
+        title={
+          rejectTarget
+            ? `Reject join request from ${rejectTarget.name}?`
+            : "Reject join request?"
+        }
+        description="They will not be added to this project team."
+        confirmLabel="Reject Request"
+        loadingLabel="Rejecting..."
+        loading={reviewRequestPending}
+        onCancel={() => {
+          setRejectTarget(null);
+        }}
+        onConfirm={() => {
+          if (rejectTarget) {
+            onRejectRequest(rejectTarget.id);
+            setRejectTarget(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { UpdateHomePageConfigInput } from "@iot-club/shared";
 import {
@@ -7,6 +7,7 @@ import {
   Input,
   StatusBadge,
 } from "../../../components/ui/Primitives";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 
 export function PeopleTab({
   draft,
@@ -19,6 +20,11 @@ export function PeopleTab({
   onAddPerson: () => void;
   onEditPerson: (index: number) => void;
 }) {
+  const [removeTarget, setRemoveTarget] = useState<{
+    index: number;
+    name: string;
+  } | null>(null);
+
   const movePerson = (index: number, direction: -1 | 1) => {
     setDraft((prev) => {
       const list = [...prev.peopleSection.people];
@@ -163,7 +169,7 @@ export function PeopleTab({
                   variant="danger"
                   aria-label={`Remove ${person.name}`}
                   onClick={() => {
-                    removePerson(idx);
+                    setRemoveTarget({ index: idx, name: person.name });
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -173,6 +179,24 @@ export function PeopleTab({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        title={
+          removeTarget ? `Remove "${removeTarget.name}"?` : "Remove person?"
+        }
+        description="They will be removed from the Home page team section."
+        confirmLabel="Remove Person"
+        onCancel={() => {
+          setRemoveTarget(null);
+        }}
+        onConfirm={() => {
+          if (removeTarget) {
+            removePerson(removeTarget.index);
+            setRemoveTarget(null);
+          }
+        }}
+      />
     </Card>
   );
 }
