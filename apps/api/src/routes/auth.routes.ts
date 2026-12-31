@@ -35,7 +35,7 @@ export const authRouter = Router();
 
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: 600,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -43,7 +43,7 @@ const authRateLimiter = rateLimit({
 function createStrictAuthRateLimiter() {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 20,
+    limit: 150,
     standardHeaders: true,
     legacyHeaders: false,
   });

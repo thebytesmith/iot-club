@@ -29,7 +29,7 @@ export const membershipRouter = Router();
 
 const applicationRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 30,
+  limit: 150,
   standardHeaders: true,
   legacyHeaders: false,
 });
