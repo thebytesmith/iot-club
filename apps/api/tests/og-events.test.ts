@@ -79,4 +79,18 @@ describe("Dynamic OG Events Endpoint", () => {
       '<meta property="og:image:width" content="1254" />',
     );
   });
+
+  it("renders dynamic OG tags for the home page", async () => {
+    const res = await request(ctx.app).get("/api/v1/og/home");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html; charset=utf-8");
+    expect(res.headers["cache-control"]).toBe(
+      "public, s-maxage=300, stale-while-revalidate=600",
+    );
+    expect(res.text).toContain("<title>IoT Club - SOI</title>");
+    expect(res.text).toContain("/og-default.jpg");
+    expect(res.text).toContain(
+      '<meta name="twitter:card" content="summary_large_image" />',
+    );
+  });
 });

@@ -55,6 +55,79 @@ function toAbsoluteUrl(url: string, origin: string): string {
   return `${origin}${normalizedPath}`;
 }
 
+function buildOgHtml(params: {
+  title: string;
+  description: string;
+  image: string;
+  url: string;
+  isDefaultFallbackImage: boolean;
+}): string {
+  const safeTitle = escapeHtml(params.title);
+  const safeDesc = escapeHtml(params.description);
+  const safeImage = escapeHtml(params.image);
+  const safeUrl = escapeHtml(params.url);
+
+  return [
+    "<!doctype html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8" />',
+    `<title>${safeTitle}</title>`,
+    `<meta name="description" content="${safeDesc}" />`,
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:site_name" content="${escapeHtml(DEFAULT_TITLE)}" />`,
+    `<meta property="og:title" content="${safeTitle}" />`,
+    `<meta property="og:description" content="${safeDesc}" />`,
+    `<meta property="og:image" content="${safeImage}" />`,
+    ...(params.isDefaultFallbackImage
+      ? [
+          '<meta property="og:image:width" content="1254" />',
+          '<meta property="og:image:height" content="1254" />',
+        ]
+      : []),
+    `<meta property="og:url" content="${safeUrl}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${safeTitle}" />`,
+    `<meta name="twitter:description" content="${safeDesc}" />`,
+    `<meta name="twitter:image" content="${safeImage}" />`,
+    "</head>",
+    "<body>",
+    `<h1>${safeTitle}</h1>`,
+    `<p>${safeDesc}</p>`,
+    "</body>",
+    "</html>",
+  ].join("\n");
+}
+
+export async function renderHomeOgHtml(): Promise<string> {
+  const origin = resolveFrontendOrigin();
+  const homeConfig = await HomePageConfigModel.findOne({ key: "primary" })
+    .select("hero.statement hero.tagline navbarLogo.url")
+    .lean();
+
+  const defaultOgImage = `${origin}/og-default.jpg`;
+  const logoUrl = homeConfig?.navbarLogo?.url;
+  const image =
+    logoUrl && isRasterImageUrl(logoUrl)
+      ? toAbsoluteUrl(logoUrl, origin)
+      : defaultOgImage;
+
+  const statement = homeConfig?.hero.statement.trim();
+  const title = statement ? `${DEFAULT_TITLE} | ${statement}` : DEFAULT_TITLE;
+  const description = truncateText(
+    homeConfig?.hero.tagline || DEFAULT_DESCRIPTION,
+    155,
+  );
+
+  return buildOgHtml({
+    title,
+    description,
+    image,
+    url: `${origin}/`,
+    isDefaultFallbackImage: image === defaultOgImage,
+  });
+}
+
 export async function renderEventOgHtml(rawSlug: string): Promise<string> {
   const slug = rawSlug.trim().toLowerCase();
   const origin = resolveFrontendOrigin();
@@ -110,44 +183,15 @@ export async function renderEventOgHtml(rawSlug: string): Promise<string> {
     rawBannerUrl && isRasterImageUrl(rawBannerUrl)
       ? toAbsoluteUrl(rawBannerUrl, origin)
       : fallbackImage;
-  const isDefaultFallbackImage = image === defaultOgImage;
   const canonicalUrl = target
     ? `${origin}/events/${encodeURIComponent(target.slug)}`
     : origin;
 
-  const safeTitle = escapeHtml(title);
-  const safeDesc = escapeHtml(description);
-  const safeImage = escapeHtml(image);
-  const safeUrl = escapeHtml(canonicalUrl);
-
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8" />',
-    `<title>${safeTitle}</title>`,
-    `<meta name="description" content="${safeDesc}" />`,
-    '<meta property="og:type" content="website" />',
-    `<meta property="og:site_name" content="${escapeHtml(DEFAULT_TITLE)}" />`,
-    `<meta property="og:title" content="${safeTitle}" />`,
-    `<meta property="og:description" content="${safeDesc}" />`,
-    `<meta property="og:image" content="${safeImage}" />`,
-    ...(isDefaultFallbackImage
-      ? [
-          '<meta property="og:image:width" content="1254" />',
-          '<meta property="og:image:height" content="1254" />',
-        ]
-      : []),
-    `<meta property="og:url" content="${safeUrl}" />`,
-    '<meta name="twitter:card" content="summary_large_image" />',
-    `<meta name="twitter:title" content="${safeTitle}" />`,
-    `<meta name="twitter:description" content="${safeDesc}" />`,
-    `<meta name="twitter:image" content="${safeImage}" />`,
-    "</head>",
-    "<body>",
-    `<h1>${safeTitle}</h1>`,
-    `<p>${safeDesc}</p>`,
-    "</body>",
-    "</html>",
-  ].join("\n");
+  return buildOgHtml({
+    title,
+    description,
+    image,
+    url: canonicalUrl,
+    isDefaultFallbackImage: image === defaultOgImage,
+  });
 }
