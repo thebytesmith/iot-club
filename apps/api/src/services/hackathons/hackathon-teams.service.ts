@@ -1,5 +1,7 @@
 import mongoose, { type ClientSession } from "mongoose";
 import {
+  hasSpecificEligibility,
+  isDepartmentAllowed,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type HackathonLeaderInput,
@@ -266,6 +268,18 @@ async function buildAndValidateUnifiedRoster(params: {
   } = params;
 
   const isCollege = (hackathon.eligibility ?? "open") === "college";
+  if (hackathon.allowedDepartments.length > 0) {
+    const allDepartmentsOk =
+      isDepartmentAllowed(leaderDetails.branch, hackathon.allowedDepartments) &&
+      rawTeammates.every((item) =>
+        isDepartmentAllowed(item.branch, hackathon.allowedDepartments),
+      );
+    if (!allDepartmentsOk) {
+      throw badRequest(
+        "This event is only open to students from the listed departments.",
+      );
+    }
+  }
   const totalMembers = 1 + rawTeammates.length;
   if (totalMembers > hackathon.maxTeamSize) {
     throw conflict(`Team cannot exceed maxTeamSize (${hackathon.maxTeamSize})`);
@@ -471,6 +485,9 @@ export async function createHackathonTeam(
     if (!hackathon) {
       throw notFound("Hackathon not found");
     }
+    if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+      throw forbidden("Only IoT Club members can register for this event.");
+    }
     assertHackathonRegistrationOpen(hackathon);
     if (
       hackathon.tracks.length > 0 &&
@@ -590,6 +607,9 @@ export async function updateHackathonTeam(
 
     if (!hackathon || !team) {
       throw notFound("Hackathon or team not found");
+    }
+    if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+      throw forbidden("Only IoT Club members can register for this event.");
     }
     if (team.createdBy.toString() !== actorId) {
       throw forbidden("Only the team leader can edit team details");
@@ -727,6 +747,7 @@ export async function finalizeTeamRegistration(
   paymentInput?: {
     utrNumber?: string | undefined;
     nonRefundableAccepted?: boolean | undefined;
+    eligibilityConfirmed?: boolean | undefined;
     screenshotBuffer?: Buffer | undefined;
     requestId?: string | undefined;
   },
@@ -746,6 +767,25 @@ export async function finalizeTeamRegistration(
   ]);
 
   if (!hackathon || !team) throw notFound("Hackathon or team not found");
+  if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+    throw forbidden("Only IoT Club members can register for this event.");
+  }
+  if (
+    hackathon.allowedDepartments.length > 0 &&
+    !team.roster.every((member) =>
+      isDepartmentAllowed(member.branch, hackathon.allowedDepartments),
+    )
+  ) {
+    throw badRequest(
+      "This event is only open to students from the listed departments.",
+    );
+  }
+  if (
+    hasSpecificEligibility(hackathon) &&
+    paymentInput?.eligibilityConfirmed !== true
+  ) {
+    throw badRequest("Please tick the confirmation box before registering.");
+  }
   if (team.createdBy.toString() !== actorId) {
     throw forbidden("Only the team leader can finalize team registration");
   }

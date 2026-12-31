@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { UserRole, UserStatus } from "../enums.js";
 import { httpsUrlSchema, objectIdSchema } from "./common.js";
 import type { ProjectDto } from "./projects.js";
 
@@ -159,9 +160,85 @@ export const DEFAULT_FOOTER_LINKS: Array<z.infer<typeof homeFooterLinkSchema>> =
     { id: "footer-join", label: "Join", url: "/join" },
   ];
 
+export const maintenanceSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    title: z.string().trim().max(80).optional(),
+    message: z.string().trim().max(280).optional(),
+    startsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    expectedReturnAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.startsAt && val.expectedReturnAt) {
+      if (new Date(val.expectedReturnAt) <= new Date(val.startsAt)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expectedReturnAt"],
+          message: "Expected return time must be after scheduled start time",
+        });
+      }
+    }
+  });
+
+export type MaintenancePhase = "off" | "scheduled" | "active";
+
+const MAINTENANCE_BYPASS_ROLES = new Set<UserRole>(["core", "admin"]);
+
+/** Returns true only for active privileged staff roles (`core`, `admin`). */
+export function canBypassMaintenance(
+  user:
+    | {
+        role?: UserRole | null | undefined;
+        status?: UserStatus | null | undefined;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!user || !user.role) return false;
+  if (
+    user.status !== undefined &&
+    user.status !== null &&
+    user.status !== "active"
+  ) {
+    return false;
+  }
+  return MAINTENANCE_BYPASS_ROLES.has(user.role);
+}
+
+export function getMaintenancePhase(
+  maintenance:
+    | {
+        enabled?: boolean | undefined;
+        startsAt?: string | Date | null | undefined;
+      }
+    | null
+    | undefined,
+  now: Date | number = Date.now(),
+): MaintenancePhase {
+  if (!maintenance) return "off";
+  if (maintenance.enabled) return "active";
+  if (maintenance.startsAt) {
+    const startsAtMs = new Date(maintenance.startsAt).getTime();
+    const nowMs = typeof now === "number" ? now : now.getTime();
+    if (Number.isFinite(startsAtMs) && Number.isFinite(nowMs)) {
+      return nowMs >= startsAtMs ? "active" : "scheduled";
+    }
+  }
+  return "off";
+}
+
 export const updateHomePageConfigSchema = z
   .object({
     navbarLogo: homeNavbarLogoSchema.nullable().optional(),
+    maintenance: maintenanceSchema.default({
+      enabled: false,
+      title: "We're tuning a few things",
+      message:
+        "The IoT Club portal is taking a quick pit stop for updates. Check back in a bit.",
+      startsAt: null,
+      expectedReturnAt: null,
+    }),
     heroMode: z.enum(HERO_MODES).default("default"),
     heroSlides: z.array(heroSlideConfigSchema).max(5).default([]),
     hero: z
@@ -231,6 +308,11 @@ export type HomeInterestCategoryDto = z.infer<
   typeof homeInterestCategorySchema
 >;
 export type HeroSlideConfigDto = z.infer<typeof heroSlideConfigSchema>;
+export type MaintenanceDto = z.infer<typeof maintenanceSchema>;
+export interface SiteStatusDto {
+  maintenance: MaintenanceDto;
+  phase: MaintenancePhase;
+}
 export type UpdateHomePageConfigInput = z.infer<
   typeof updateHomePageConfigSchema
 >;
@@ -280,6 +362,14 @@ export interface HomePageResponseDto {
 
 export const DEFAULT_HOME_PAGE_CONFIG: Omit<HomePageConfigDto, "updatedAt"> = {
   navbarLogo: null,
+  maintenance: {
+    enabled: false,
+    title: "We're tuning a few things",
+    message:
+      "The IoT Club portal is taking a quick pit stop for updates. Check back in a bit.",
+    startsAt: null,
+    expectedReturnAt: null,
+  },
   heroMode: "default",
   heroSlides: [],
   hero: {

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import type { HomeNavbarLogoDto, HomePageResponseDto } from "@iot-club/shared";
-import headerPill from "../../assets/portal/header_pill.webp";
 import { apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
+import { useTheme } from "../../lib/theme-context";
 import { PortalLogo } from "./PortalLogo";
 
 export type PortalRouteId =
@@ -28,22 +28,13 @@ const HOME_NAV_LINKS: readonly PortalNavItem[] = [
   },
   { id: "events", label: "Events", to: "/#events", scrollTargetId: "events" },
   { id: "people", label: "People", to: "/#people", scrollTargetId: "people" },
-  { id: "join", label: "Join", to: "/join" },
+  { id: "join", label: "Join", to: "/#join", scrollTargetId: "join" },
 ];
 
 const SUBPAGE_CENTER_LINKS: readonly PortalNavItem[] = [
   { id: "projects", label: "Projects", to: "/projects" },
   { id: "events", label: "Events", to: "/events" },
   { id: "hackathons", label: "Hackathons", to: "/hackathons" },
-];
-
-const MOBILE_SUBPAGE_LINKS: readonly PortalNavItem[] = [
-  { id: "home", label: "Home", to: "/" },
-  { id: "projects", label: "Projects", to: "/projects" },
-  { id: "events", label: "Events", to: "/events" },
-  { id: "hackathons", label: "Hackathons", to: "/hackathons" },
-  { id: "people", label: "People", to: "/#people" },
-  { id: "join", label: "Join", to: "/join" },
 ];
 
 export function PortalNavbar({
@@ -54,9 +45,9 @@ export function PortalNavbar({
   navbarLogo?: HomeNavbarLogoDto | null | undefined;
 }) {
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const isSubpage = Boolean(activeRoute);
   const navLinks = isSubpage ? SUBPAGE_CENTER_LINKS : HOME_NAV_LINKS;
-  const mobileLinks = isSubpage ? MOBILE_SUBPAGE_LINKS : HOME_NAV_LINKS;
 
   const [activeId, setActiveId] = useState<string>(
     activeRoute && activeRoute !== "auth"
@@ -184,13 +175,6 @@ export function PortalNavbar({
             isSubpage ? "portal-nav__pill-wrap--compact" : ""
           }`}
         >
-          <img
-            src={headerPill}
-            alt=""
-            className="portal-nav__pill-bg"
-            aria-hidden="true"
-            draggable={false}
-          />
           <ul
             className={`portal-nav__pill-links ${
               isSubpage ? "portal-nav__pill-links--compact" : ""
@@ -243,6 +227,24 @@ export function PortalNavbar({
         </div>
 
         <div className="portal-nav__actions">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="portal-nav__theme-btn"
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+
           {user?.role === "admin" ? (
             <Link to="/dashboard/admin/home" className="portal-nav__admin-btn">
               Edit Home
@@ -277,7 +279,7 @@ export function PortalNavbar({
       {menuOpen ? (
         <div id="portal-mobile-drawer" className="portal-nav__mobile-drawer">
           <ul className="portal-nav__mobile-list">
-            {mobileLinks.map(({ id, label, to, scrollTargetId }) => {
+            {navLinks.map(({ id, label, to, scrollTargetId }) => {
               const isCurrent = activeId === id;
               const useAnchor = !isSubpage && Boolean(scrollTargetId);
               return (
@@ -332,6 +334,31 @@ export function PortalNavbar({
                 Edit Home
               </Link>
             ) : null}
+          </div>
+          <div className="portal-nav__mobile-theme-row">
+            <span className="portal-nav__mobile-theme-label">Theme</span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="portal-nav__mobile-theme-btn"
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+            >
+              {theme === "dark" ? (
+                <>
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                  <span>Dark</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                  <span>Light</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       ) : null}

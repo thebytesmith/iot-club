@@ -1,4 +1,10 @@
-import type { EventDto, EventStatus, UserRole } from "@iot-club/shared";
+import {
+  ELIGIBILITY_TIERS,
+  type EligibilityTier,
+  type EventDto,
+  type EventStatus,
+  type UserRole,
+} from "@iot-club/shared";
 import type { IEvent } from "../../db/models/event.model.js";
 import { cleanContactInfo } from "../../lib/domain-helpers.js";
 
@@ -131,7 +137,20 @@ export function toEventDto(
     spotsLeft,
     waitlistEnabled: event.waitlistEnabled,
     waitlistCapacity: event.waitlistCapacity,
-    ...(event.eligibility ? { eligibility: event.eligibility } : {}),
+    eligibility:
+      event.eligibility &&
+      (ELIGIBILITY_TIERS as readonly string[]).includes(event.eligibility)
+        ? (event.eligibility as EligibilityTier)
+        : "open",
+    ...(event.eligibilityLabel
+      ? { eligibilityLabel: event.eligibilityLabel }
+      : {}),
+    ...(event.eligibilityNote
+      ? { eligibilityNote: event.eligibilityNote }
+      : {}),
+    ...(event.allowedDepartments.length > 0
+      ? { allowedDepartments: event.allowedDepartments }
+      : {}),
     attendancePoints: event.attendancePoints,
     requiresPayment: event.requiresPayment,
     ...(event.requiresPayment && event.feeAmount != null

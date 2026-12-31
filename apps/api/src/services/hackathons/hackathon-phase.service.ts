@@ -93,6 +93,11 @@ export function toHackathonDto(
     minTeamSize: doc.minTeamSize,
     maxTeamSize: doc.maxTeamSize,
     eligibility: doc.eligibility ?? "open",
+    ...(doc.eligibilityLabel ? { eligibilityLabel: doc.eligibilityLabel } : {}),
+    ...(doc.eligibilityNote ? { eligibilityNote: doc.eligibilityNote } : {}),
+    ...(doc.allowedDepartments.length > 0
+      ? { allowedDepartments: doc.allowedDepartments }
+      : {}),
     rubric: doc.rubric.map((r) => ({
       key: r.key,
       label: r.label,

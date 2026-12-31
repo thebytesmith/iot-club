@@ -1,4 +1,9 @@
-import type { EVENT_MODES, EVENT_STATUSES, EVENT_TYPES } from "../enums.js";
+import type {
+  ELIGIBILITY_TIERS,
+  EVENT_MODES,
+  EVENT_STATUSES,
+  EVENT_TYPES,
+} from "../enums.js";
 import type { MediaAssetDto } from "./common.js";
 import type {
   EventAgendaItemDto,
@@ -32,7 +37,10 @@ export interface EventDto {
   spotsLeft?: number | null;
   waitlistEnabled: boolean;
   waitlistCapacity: number | null;
-  eligibility?: string;
+  eligibility?: (typeof ELIGIBILITY_TIERS)[number];
+  eligibilityLabel?: string;
+  eligibilityNote?: string;
+  allowedDepartments?: string[];
   attendancePoints: number;
   requiresPayment: boolean;
   feeAmount?: number;

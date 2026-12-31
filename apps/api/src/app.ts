@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { getEnv } from "./config/env.js";
 import { notFound } from "./lib/errors.js";
 import { errorHandler } from "./middleware/error-handler.js";
+import { maintenanceWriteGuard } from "./middleware/maintenance.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { sanitizeMongoOperators } from "./middleware/sanitize.js";
 import { auditLogsRouter } from "./routes/audit-logs.routes.js";
@@ -18,6 +19,7 @@ import { hackathonsRouter } from "./routes/hackathons.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { homeConfigRouter } from "./routes/home-config.routes.js";
 import { membershipRouter } from "./routes/membership.routes.js";
+import { ogRouter } from "./routes/og.routes.js";
 import {
   badgesRouter,
   leaderboardRouter,
@@ -28,6 +30,7 @@ import {
   attendanceRouter,
   registrationsRouter,
 } from "./routes/registrations.routes.js";
+import { siteAdminRouter, sitePublicRouter } from "./routes/site.routes.js";
 import { usersRouter } from "./routes/users.routes.js";
 
 export function createApp(): Express {
@@ -46,8 +49,12 @@ export function createApp(): Express {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
   app.use(sanitizeMongoOperators);
+  app.use(maintenanceWriteGuard);
 
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/og", ogRouter);
+  app.use("/api/v1/site", sitePublicRouter);
+  app.use("/api/v1/admin/site", siteAdminRouter);
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/users", usersRouter);
   app.use("/api/v1/audit-logs", auditLogsRouter);

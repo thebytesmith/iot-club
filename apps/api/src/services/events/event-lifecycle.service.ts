@@ -145,8 +145,26 @@ export async function updateEvent(
       event.waitlistCapacity = input.waitlistCapacity;
     }
     if (input.eligibility !== undefined) {
-      if (input.eligibility === null) event.set("eligibility", undefined);
+      if (input.eligibility === null) event.eligibility = "open";
       else event.eligibility = input.eligibility;
+    }
+    if (input.eligibilityLabel !== undefined) {
+      if (input.eligibilityLabel === null) {
+        event.set("eligibilityLabel", undefined);
+      } else {
+        event.eligibilityLabel = input.eligibilityLabel;
+      }
+    }
+    if (input.eligibilityNote !== undefined) {
+      if (input.eligibilityNote === null) {
+        event.set("eligibilityNote", undefined);
+      } else {
+        event.eligibilityNote = input.eligibilityNote;
+      }
+    }
+    if (input.allowedDepartments !== undefined) {
+      event.allowedDepartments =
+        input.allowedDepartments === null ? [] : input.allowedDepartments;
     }
     if (input.attendancePoints !== undefined) {
       event.attendancePoints = input.attendancePoints;

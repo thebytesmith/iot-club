@@ -17,9 +17,11 @@ import {
 	Input,
 	LoadingSkeleton,
 	Modal,
+	ModalCancelButton,
 	Select,
 	StatusBadge,
 } from "../../components/ui/Primitives";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 
 export function MembershipApplicationsPage() {
 	const queryClient = useQueryClient();
@@ -34,6 +36,8 @@ export function MembershipApplicationsPage() {
 		"approved",
 	);
 	const [reviewNote, setReviewNote] = useState("");
+	const [removeWhitelistTarget, setRemoveWhitelistTarget] =
+		useState<WhitelistedEmailDto | null>(null);
 	const [whitelistEmailInput, setWhitelistEmailInput] = useState("");
 	const [whitelistNoteInput, setWhitelistNoteInput] = useState("");
 	const [actionError, setActionError] = useState<{
@@ -136,6 +140,7 @@ export function MembershipApplicationsPage() {
 			}),
 		onSuccess: () => {
 			setActionError(null);
+			setRemoveWhitelistTarget(null);
 			void queryClient.invalidateQueries({
 				queryKey: ["membership-whitelist"],
 			});
@@ -410,7 +415,7 @@ export function MembershipApplicationsPage() {
 											variant="danger"
 											loading={removeWhitelistMutation.isPending}
 											onClick={() => {
-												removeWhitelistMutation.mutate(entry.id);
+												setRemoveWhitelistTarget(entry);
 											}}
 										>
 											<Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -463,14 +468,11 @@ export function MembershipApplicationsPage() {
 							}}
 						/>
 						<div className="flex justify-end gap-2">
-							<Button
-								variant="secondary"
-								onClick={() => {
+							<ModalCancelButton
+								fallbackClose={() => {
 									setReviewTarget(null);
 								}}
-							>
-								Cancel
-							</Button>
+							/>
 							<Button
 								variant={reviewAction === "rejected" ? "danger" : "primary"}
 								loading={reviewMutation.isPending}
@@ -492,6 +494,27 @@ export function MembershipApplicationsPage() {
 					</div>
 				) : null}
 			</Modal>
+
+			<ConfirmDialog
+				open={removeWhitelistTarget !== null}
+				title={
+					removeWhitelistTarget
+						? `Remove "${removeWhitelistTarget.email}"?`
+						: "Remove approved email?"
+				}
+				description="Removing this email from the approved list prevents them from signing up with this invite."
+				confirmLabel="Remove Email"
+				loadingLabel="Removing..."
+				loading={removeWhitelistMutation.isPending}
+				onCancel={() => {
+					setRemoveWhitelistTarget(null);
+				}}
+				onConfirm={() => {
+					if (removeWhitelistTarget) {
+						removeWhitelistMutation.mutate(removeWhitelistTarget.id);
+					}
+				}}
+			/>
 		</div>
 	);
 }

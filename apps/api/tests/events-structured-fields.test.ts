@@ -53,7 +53,7 @@ describe("Structured Event / Workshop / Competition Fields & Gating", () => {
         registrationOpensAt: new Date(now - 3_600_000).toISOString(),
         registrationClosesAt: new Date(now + 80_000_000).toISOString(),
         capacity: 25,
-        eligibility: "Open to all B.Tech students",
+        eligibility: "open",
         attendancePoints: 15,
         instructor: { name: "Dr. Rao", bio: "Embedded Systems Lead" },
         prerequisites: "Basic C programming",

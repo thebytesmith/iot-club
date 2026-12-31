@@ -23,7 +23,7 @@ describe("QR Ticket Display, Camera Scanner & Admin UI Guards", () => {
 		);
 
 		const qrContainer = screen.getByTestId("qr-code-container");
-		expect(qrContainer.className).toContain("bg-white");
+		expect(qrContainer.style.backgroundColor).toBe("var(--bg-qr-canvas)");
 		expect(qrContainer.querySelector("svg")).not.toBeNull();
 		expect(screen.getByText("Ready to scan")).toBeInTheDocument();
 		expect(screen.getByText("Aarav Mehta")).toBeInTheDocument();

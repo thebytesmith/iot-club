@@ -15,10 +15,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  canBypassMaintenance,
+  getMaintenancePhase,
   loginSchema,
   participantRegisterSchema,
   registerSchema,
   type MembershipInviteDetailsDto,
+  type SiteStatusDto,
   type UserPublicDto,
 } from "@iot-club/shared";
 import type { z } from "zod";
@@ -98,7 +101,25 @@ export function AuthPage() {
   const { login, register: registerAccount, setUser } = useAuth();
   const { showErrorToast } = useToast();
 
-  const activeTab = tabFromPathname(location.pathname);
+  const statusQuery = useQuery({
+    queryKey: ["site-status"],
+    queryFn: async () =>
+      (await apiRequest<SiteStatusDto>("/site/status")).data,
+    staleTime: 15_000,
+    retry: false,
+  });
+
+  const maintenanceActive =
+    import.meta.env.VITE_MAINTENANCE_MODE === "true" ||
+    getMaintenancePhase(statusQuery.data?.maintenance) === "active";
+
+  const visibleTabs = maintenanceActive
+    ? AUTH_TABS.filter((t) => t.id === "signin")
+    : AUTH_TABS;
+
+  const activeTab = maintenanceActive
+    ? "signin"
+    : tabFromPathname(location.pathname);
   const currentTabConfig =
     AUTH_TABS.find((t) => t.id === activeTab) ?? AUTH_TABS[0];
 
@@ -124,8 +145,8 @@ export function AuthPage() {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const delta = e.key === "ArrowRight" ? 1 : -1;
-    const nextIndex = (index + delta + AUTH_TABS.length) % AUTH_TABS.length;
-    const nextTab = AUTH_TABS[nextIndex];
+    const nextIndex = (index + delta + visibleTabs.length) % visibleTabs.length;
+    const nextTab = visibleTabs[nextIndex];
     if (!nextTab) return;
     tabRefs.current[nextIndex]?.focus();
     selectTab(nextTab);
@@ -179,6 +200,10 @@ export function AuthPage() {
         email: values.email,
         password: values.password,
       });
+      if (maintenanceActive && !canBypassMaintenance(signedIn)) {
+        void navigate("/", { replace: true });
+        return;
+      }
       const nextPath = sanitizeNextPath(
         searchParams.get("redirect") ?? searchParams.get("next"),
       );
@@ -274,8 +299,10 @@ export function AuthPage() {
         aria-label="Authentication mode"
         className="portal-auth-tabs"
       >
-        <div className="portal-auth-tabs__group-header">Sign Up</div>
-        {AUTH_TABS.map((tab, index) => {
+        {!maintenanceActive ? (
+          <div className="portal-auth-tabs__group-header">Sign Up</div>
+        ) : null}
+        {visibleTabs.map((tab, index) => {
           const isSelected = tab.id === activeTab;
           return (
             <button
@@ -310,6 +337,11 @@ export function AuthPage() {
         <p className="portal-auth-card__subtitle">
           {currentTabConfig?.subtitle}
         </p>
+        {maintenanceActive ? (
+          <p className="portal-auth-card__note">
+            Sign-ups are paused during maintenance.
+          </p>
+        ) : null}
         {activeTab === "participant" ? (
           <p className="portal-auth-card__note">
             For hackathons, only the team leader needs an account.

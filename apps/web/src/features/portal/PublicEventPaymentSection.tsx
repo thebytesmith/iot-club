@@ -30,11 +30,37 @@ function buildUpiPayUri(event: EventDto): string | null {
   return `upi://pay?${params.toString()}`;
 }
 
-export function PublicEventPaymentInfo({ event }: { event: EventDto }) {
+export function PublicEventPaymentInfo({
+  event,
+  locked = false,
+}: {
+  event: EventDto;
+  locked?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
 
   if (!event.requiresPayment) {
     return null;
+  }
+
+  if (locked) {
+    return (
+      <div className="space-y-2 rounded-md border border-line bg-subtle p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink-primary">
+            UPI Payment Details
+          </h3>
+          {event.feeAmount != null ? (
+            <span className="font-mono text-base font-bold text-ink-primary tabular-nums">
+              ₹{event.feeAmount}
+            </span>
+          ) : null}
+        </div>
+        <p className="text-xs text-ink-secondary">
+          Tick the box above to show the payment QR.
+        </p>
+      </div>
+    );
   }
 
   const upiPayUri = buildUpiPayUri(event);
@@ -70,7 +96,8 @@ export function PublicEventPaymentInfo({ event }: { event: EventDto }) {
           <img
             src={event.paymentQrUrl}
             alt={`UPI QR code for ${event.title}`}
-            className="aspect-square h-40 w-40 shrink-0 rounded-md border border-line bg-white object-contain p-1"
+            className="aspect-square h-40 w-40 shrink-0 rounded-md border border-line object-contain p-1"
+            style={{ backgroundColor: "var(--bg-qr-canvas)" }}
           />
         ) : (
           <div className="flex aspect-square h-40 w-40 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line-strong bg-surface p-3 text-center text-xs text-ink-muted">

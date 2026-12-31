@@ -5,6 +5,17 @@
 	"outputDirectory": "apps/web/dist",
 	"rewrites": [
 		{
+			"source": "/events/:slug",
+			"has": [
+				{
+					"type": "header",
+					"key": "user-agent",
+					"value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Googlebot|bingbot).*"
+				}
+			],
+			"destination": "https://iot-club.duckdns.org/api/v1/og/events/:slug"
+		},
+		{
 			"source": "/api/:path*",
 			"destination": "https://iot-club.duckdns.org/api/:path*"
 		},

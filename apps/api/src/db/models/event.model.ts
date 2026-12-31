@@ -36,6 +36,9 @@ export interface IEvent extends Document {
   waitlistEnabled: boolean;
   waitlistCapacity: number | null;
   eligibility?: string;
+  eligibilityLabel?: string;
+  eligibilityNote?: string;
+  allowedDepartments: string[];
   attendancePoints: number;
   requiresPayment: boolean;
   feeAmount?: number | null;
@@ -121,7 +124,10 @@ const eventSchema = new Schema<IEvent>(
     registeredCount: { type: Number, default: 0, min: 0, required: true },
     waitlistEnabled: { type: Boolean, default: false, required: true },
     waitlistCapacity: { type: Number, default: null },
-    eligibility: { type: String, trim: true, maxlength: 240 },
+    eligibility: { type: String, trim: true, maxlength: 240, default: "open" },
+    eligibilityLabel: { type: String, trim: true, maxlength: 60 },
+    eligibilityNote: { type: String, trim: true, maxlength: 240 },
+    allowedDepartments: { type: [String], default: [] },
     attendancePoints: { type: Number, default: 0, min: 0, required: true },
     requiresPayment: { type: Boolean, default: false, required: true },
     feeAmount: { type: Number, default: null },

@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { EVENT_MODES, EVENT_STATUSES, EVENT_TYPES } from "../enums.js";
 import {
+  ELIGIBILITY_TIERS,
+  EVENT_MODES,
+  EVENT_STATUSES,
+  EVENT_TYPES,
+} from "../enums.js";
+import {
+  allowedDepartmentsSchema,
   httpsUrlSchema,
   isoDateSchema,
   objectIdSchema,
@@ -8,6 +14,10 @@ import {
   optionalConfirmationLinkLabelCreateSchema,
   optionalConfirmationLinkLabelUpdateSchema,
   optionalConfirmationLinkUpdateSchema,
+  optionalEligibilityLabelCreateSchema,
+  optionalEligibilityLabelUpdateSchema,
+  optionalEligibilityNoteCreateSchema,
+  optionalEligibilityNoteUpdateSchema,
 } from "./common.js";
 import { validatePaymentConfig } from "./payment.js";
 import {
@@ -73,7 +83,10 @@ const eventBaseSchema = z
       .max(5000)
       .nullable()
       .optional(),
-    eligibility: z.string().trim().max(240).optional(),
+    eligibility: z.enum(ELIGIBILITY_TIERS).default("open"),
+    eligibilityLabel: optionalEligibilityLabelCreateSchema,
+    eligibilityNote: optionalEligibilityNoteCreateSchema,
+    allowedDepartments: allowedDepartmentsSchema.optional(),
     attendancePoints: z.coerce.number().int().min(0).max(500).default(0),
     isPublic: z.boolean().default(true),
     coOrganizers: z.array(objectIdSchema).max(20).default([]),
@@ -198,7 +211,10 @@ export const updateEventSchema = z
       .max(5000)
       .nullable()
       .optional(),
-    eligibility: z.string().trim().max(240).nullable().optional(),
+    eligibility: z.enum(ELIGIBILITY_TIERS).nullable().optional(),
+    eligibilityLabel: optionalEligibilityLabelUpdateSchema,
+    eligibilityNote: optionalEligibilityNoteUpdateSchema,
+    allowedDepartments: allowedDepartmentsSchema.nullable().optional(),
     attendancePoints: z.coerce.number().int().min(0).max(500).optional(),
     isPublic: z.boolean().optional(),
     coOrganizers: z.array(objectIdSchema).max(20).optional(),

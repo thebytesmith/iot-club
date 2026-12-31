@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { HackathonDto } from "@iot-club/shared";
+import {
+  getEligibilityDisplayLabel,
+  type HackathonDto,
+} from "@iot-club/shared";
 import {
   CheckCircle2,
   ExternalLink,
@@ -48,10 +51,10 @@ export function HackTheThingsDetails({
                   <span>
                     <strong className="htt-card__title">Team Size:</strong>{" "}
                     {hackathon.minTeamSize}&ndash;{hackathon.maxTeamSize}{" "}
-                    members per team (
-                    {hackathon.eligibility === "college"
-                      ? "College enrollment required"
-                      : "Open to all eligible participants"}
+                    members per team ({getEligibilityDisplayLabel(hackathon)}
+                    {hackathon.eligibilityNote
+                      ? ` — ${hackathon.eligibilityNote}`
+                      : ""}
                     ).
                   </span>
                 </li>

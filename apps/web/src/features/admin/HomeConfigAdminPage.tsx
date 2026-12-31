@@ -29,12 +29,14 @@ import { ProjectsTab } from "./home-config/ProjectsTab";
 import { PeopleTab } from "./home-config/PeopleTab";
 import { PersonModal } from "./home-config/PersonModal";
 import { JoinFooterTab } from "./home-config/JoinFooterTab";
+import { MaintenanceTab } from "./home-config/MaintenanceTab";
 
-type EditorTab = "hero" | "projects" | "people" | "join";
+type EditorTab = "hero" | "projects" | "people" | "join" | "maintenance";
 
 function toDraftInput(config: HomePageConfigDto): UpdateHomePageConfigInput {
   return {
     navbarLogo: config.navbarLogo ? { ...config.navbarLogo } : null,
+    maintenance: { ...config.maintenance },
     heroMode: config.heroMode,
     heroSlides: config.heroSlides.map((s) => ({ ...s })),
     hero: { ...config.hero },
@@ -389,6 +391,7 @@ export function HomeConfigAdminPage() {
             { id: "projects", label: "Featured Projects" },
             { id: "people", label: "People & Connect" },
             { id: "join", label: "Join, Socials & Footer" },
+            { id: "maintenance", label: "Site Maintenance" },
           ] as const
         ).map((tab) => (
           <Button
@@ -436,6 +439,10 @@ export function HomeConfigAdminPage() {
 
       {activeTab === "join" ? (
         <JoinFooterTab draft={draft} setDraft={setDraft} />
+      ) : null}
+
+      {activeTab === "maintenance" ? (
+        <MaintenanceTab draft={draft} setDraft={setDraft} />
       ) : null}
 
       <PersonModal

@@ -102,6 +102,59 @@ export const optionalConfirmationLinkLabelUpdateSchema = z
   .optional()
   .transform((v) => (v === "" ? null : v));
 
+export const optionalEligibilityLabelCreateSchema = z
+  .string()
+  .trim()
+  .max(60, "Custom badge text must be 60 characters or fewer")
+  .optional()
+  .transform((v) => (v === "" ? undefined : v));
+
+export const optionalEligibilityLabelUpdateSchema = z
+  .string()
+  .trim()
+  .max(60, "Custom badge text must be 60 characters or fewer")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" ? null : v));
+
+export const optionalEligibilityNoteCreateSchema = z
+  .string()
+  .trim()
+  .max(240, "Note for students must be 240 characters or fewer")
+  .optional()
+  .transform((v) => (v === "" ? undefined : v));
+
+export const optionalEligibilityNoteUpdateSchema = z
+  .string()
+  .trim()
+  .max(240, "Note for students must be 240 characters or fewer")
+  .nullable()
+  .optional()
+  .transform((v) => (v === "" ? null : v));
+
+export const allowedDepartmentsSchema = z.preprocess(
+  (val: unknown) => {
+    if (!Array.isArray(val)) return val;
+    const items = val as unknown[];
+    return Array.from(
+      new Set(
+        items
+          .map((item) => (typeof item === "string" ? item.trim() : item))
+          .filter((item) => item !== ""),
+      ),
+    );
+  },
+  z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, "Department name cannot be empty")
+        .max(100, "Department name must be 100 characters or fewer"),
+    )
+    .max(20, "You can list at most 20 allowed departments"),
+);
+
 export const isoDateSchema = z.coerce.date();
 
 export const cursorPaginationQuerySchema = z

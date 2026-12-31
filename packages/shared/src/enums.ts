@@ -142,8 +142,26 @@ export const HACKATHON_PROJECT_TYPES = [
 ] as const;
 export type HackathonProjectType = (typeof HACKATHON_PROJECT_TYPES)[number];
 
-export const HACKATHON_ELIGIBILITIES = ["open", "college"] as const;
-export type HackathonEligibility = (typeof HACKATHON_ELIGIBILITIES)[number];
+export const ELIGIBILITY_TIERS = [
+  "open",
+  "college_only",
+  "department_only",
+  "members_only",
+  "college",
+] as const;
+export type EligibilityTier = (typeof ELIGIBILITY_TIERS)[number];
+
+export const CANONICAL_ELIGIBILITY_TIERS = [
+  "open",
+  "college_only",
+  "department_only",
+  "members_only",
+] as const;
+export type CanonicalEligibilityTier =
+  (typeof CANONICAL_ELIGIBILITY_TIERS)[number];
+
+export const HACKATHON_ELIGIBILITIES = ELIGIBILITY_TIERS;
+export type HackathonEligibility = EligibilityTier;
 
 export const PROBLEM_STATEMENTS_RELEASE_MODES = [
   "hidden",

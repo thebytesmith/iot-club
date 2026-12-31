@@ -1,4 +1,5 @@
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { getEligibilityDisplayLabel } from "@iot-club/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -12,6 +13,7 @@ import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { formatDateTime } from "../../lib/format-date";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
+import { MembersOnlyNotice } from "../../components/ui/MembersOnlyNotice";
 import type { HackathonDetailResponse } from "../shared/query-types";
 import { HackathonMyTeamCard } from "../hackathons/components/HackathonMyTeamCard";
 import { PublicPortalShell } from "./PublicPortalShell";
@@ -141,11 +143,8 @@ export function PublicHackathonRegisterPage() {
                 <div className="flex items-start gap-2">
                   <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="tabular-nums">
-                    {hackathon.eligibility === "college"
-                      ? "College Level"
-                      : "Open to All"}{" "}
-                    · Team Size {hackathon.minTeamSize}–{hackathon.maxTeamSize}{" "}
-                    ·{" "}
+                    {getEligibilityDisplayLabel(hackathon)} · Team Size{" "}
+                    {hackathon.minTeamSize}–{hackathon.maxTeamSize} ·{" "}
                     {hackathon.requiresPayment && hackathon.feeAmount
                       ? `₹${hackathon.feeAmount}`
                       : "Free Entry"}
@@ -283,6 +282,15 @@ export function PublicHackathonRegisterPage() {
                   Back to Event
                 </Link>
               </article>
+            ) : hackathon.eligibility === "members_only" &&
+              user.role !== "member" ? (
+              <MembersOnlyNotice
+                redirectTo={
+                  slug
+                    ? `/events/${slug}/register`
+                    : `/hackathons/${hackathon.id}/register`
+                }
+              />
             ) : (
               <HackathonRegistrationForm
                 hackathon={hackathon}

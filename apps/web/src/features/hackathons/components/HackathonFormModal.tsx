@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-	HACKATHON_ELIGIBILITIES,
+	parseAllowedDepartmentsInput,
 	type EventContactInfoDto,
 	type HackathonDto,
 	type HackathonEligibility,
@@ -11,12 +11,13 @@ import {
 	type ProblemStatementsReleaseMode,
 } from "@iot-club/shared";
 import { EventBannerUploader } from "../../../components/media/EventBannerUploader";
+import { EligibilityFields } from "../../../components/ui/EligibilityFields";
 import {
 	Button,
 	ErrorBanner,
 	Input,
 	Modal,
-	Select,
+	ModalCancelButton,
 	Textarea,
 } from "../../../components/ui/Primitives";
 import {
@@ -85,6 +86,9 @@ export function HackathonFormModal({
 	const [minSize, setMinSize] = useState("1");
 	const [maxSize, setMaxSize] = useState("4");
 	const [eligibility, setEligibility] = useState<HackathonEligibility>("open");
+	const [eligibilityLabel, setEligibilityLabel] = useState("");
+	const [eligibilityNote, setEligibilityNote] = useState("");
+	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
 	const [rubric, setRubric] = useState(DEFAULT_RUBRIC);
 	const [tracksRaw, setTracksRaw] = useState("");
 	const [schedule, setSchedule] = useState<HackathonScheduleSlotDto[]>([]);
@@ -143,6 +147,11 @@ export function HackathonFormModal({
 			setMinSize(String(initial.minTeamSize));
 			setMaxSize(String(initial.maxTeamSize));
 			setEligibility(initial.eligibility);
+			setEligibilityLabel(initial.eligibilityLabel ?? "");
+			setEligibilityNote(initial.eligibilityNote ?? "");
+			setAllowedDepartmentsText(
+				(initial.allowedDepartments ?? []).join(", "),
+			);
 			setRubric(initial.rubric.length > 0 ? initial.rubric : DEFAULT_RUBRIC);
 			setTracksRaw((initial.tracks ?? []).join(", "));
 			setSchedule(initial.schedule ?? []);
@@ -328,6 +337,19 @@ export function HackathonFormModal({
 				registrationClosesAt: fromLocalDateTimeInput(regCloses),
 				submissionDeadline: fromLocalDateTimeInput(subDeadline),
 				eligibility,
+				...(eligibilityLabel.trim()
+					? { eligibilityLabel: eligibilityLabel.trim() }
+					: mode === "edit"
+						? { eligibilityLabel: null }
+						: {}),
+				...(eligibilityNote.trim()
+					? { eligibilityNote: eligibilityNote.trim() }
+					: mode === "edit"
+						? { eligibilityNote: null }
+						: {}),
+				allowedDepartments: parseAllowedDepartmentsInput(
+					allowedDepartmentsText,
+				),
 				...(isDraftOrCreate
 					? {
 							minTeamSize: Number(minSize),
@@ -414,9 +436,11 @@ export function HackathonFormModal({
 			title={mode === "create" ? "Create Hackathon" : "Edit Hackathon"}
 			footer={
 				<div className="flex justify-end gap-2">
-					<Button variant="secondary" onClick={onClose}>
-						Discard
-					</Button>
+					<ModalCancelButton
+						fallbackClose={onClose}
+						label="Cancel"
+						disabled={submitting}
+					/>
 					<Button loading={submitting} onClick={handleSubmit}>
 						{submitting
 							? "Saving…"
@@ -555,26 +579,16 @@ export function HackathonFormModal({
 						</>
 					) : null}
 					<div className="sm:col-span-2">
-						<Select
-							label="Eligibility"
-							value={eligibility}
-							onChange={(e) => {
-								setEligibility(e.target.value as HackathonEligibility);
-							}}
-							hint={
-								eligibility === "college"
-									? "Requires enrollment number for the leader and all teammates."
-									: "Anyone can register; enrollment number is not required."
-							}
-						>
-							{HACKATHON_ELIGIBILITIES.map((opt) => (
-								<option key={opt} value={opt}>
-									{opt === "college"
-										? "College Level — Requires enrollment number"
-										: "Open to All — Enrollment number optional"}
-								</option>
-							))}
-						</Select>
+						<EligibilityFields
+							eligibility={eligibility}
+							onEligibilityChange={setEligibility}
+							eligibilityLabel={eligibilityLabel}
+							onEligibilityLabelChange={setEligibilityLabel}
+							eligibilityNote={eligibilityNote}
+							onEligibilityNoteChange={setEligibilityNote}
+							allowedDepartmentsText={allowedDepartmentsText}
+							onAllowedDepartmentsTextChange={setAllowedDepartmentsText}
+						/>
 					</div>
 				</div>
 

@@ -4,14 +4,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
 	EVENT_MODES,
 	EVENT_TYPES,
+	parseAllowedDepartmentsInput,
 	updateEventSchema,
+	type EligibilityTier,
 	type EventDto,
 } from "@iot-club/shared";
 import type { z } from "zod";
+import { EligibilityFields } from "../../../components/ui/EligibilityFields";
 import {
 	Button,
 	Input,
 	Modal,
+	ModalCancelButton,
 	Select,
 	Textarea,
 } from "../../../components/ui/Primitives";
@@ -60,7 +64,9 @@ function toEventEditDefaults(event: EventDto): UpdateEventInput {
 		registrationClosesAt: toLocalDateTimeInput(event.registrationClosesAt),
 		cancellationDeadline: toLocalDateTimeInput(event.cancellationDeadline),
 		capacity: event.capacity !== null ? String(event.capacity) : "",
-		eligibility: event.eligibility ?? "",
+		eligibility: event.eligibility ?? "open",
+		eligibilityLabel: event.eligibilityLabel ?? "",
+		eligibilityNote: event.eligibilityNote ?? "",
 		attendancePoints: String(event.attendancePoints),
 		waitlistEnabled: event.waitlistEnabled,
 		waitlistCapacity:
@@ -110,6 +116,7 @@ export function EventEditModal({
 	const [instructorOrg, setInstructorOrg] = useState("");
 	const [instructorBio, setInstructorBio] = useState("");
 	const [tracksText, setTracksText] = useState("");
+	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
 	const [extendedState, setExtendedState] =
 		useState<EventExtendedFormState>(EMPTY_EXTENDED_STATE);
 	const [extraDirty, setExtraDirty] = useState(false);
@@ -126,6 +133,7 @@ export function EventEditModal({
 		setInstructorOrg(event.instructor?.org ?? "");
 		setInstructorBio(event.instructor?.bio ?? "");
 		setTracksText((event.tracks ?? []).join(", "));
+		setAllowedDepartmentsText((event.allowedDepartments ?? []).join(", "));
 		setExtendedState(eventToExtendedState(event));
 		setExtraDirty(false);
 	}, [open, event, form]);
@@ -162,6 +170,17 @@ export function EventEditModal({
 
 		const payload: Record<string, unknown> = {
 			...values,
+			eligibilityLabel:
+				typeof values.eligibilityLabel === "string" &&
+				values.eligibilityLabel.trim()
+					? values.eligibilityLabel.trim()
+					: null,
+			eligibilityNote:
+				typeof values.eligibilityNote === "string" &&
+				values.eligibilityNote.trim()
+					? values.eligibilityNote.trim()
+					: null,
+			allowedDepartments: parseAllowedDepartmentsInput(allowedDepartmentsText),
 			...(values.startsAt instanceof Date
 				? { startsAt: values.startsAt.toISOString() }
 				: {}),
@@ -226,9 +245,7 @@ export function EventEditModal({
 			title="Edit Event"
 			footer={
 				<div className="flex justify-end gap-2">
-					<Button type="button" variant="secondary" onClick={onClose}>
-						Cancel
-					</Button>
+					<ModalCancelButton fallbackClose={onClose} />
 					<Button type="submit" form={editFormId} loading={updatingEvent}>
 						Save Changes
 					</Button>
@@ -271,11 +288,38 @@ export function EventEditModal({
 					error={errors.description?.message}
 					{...form.register("description")}
 				/>
-				<Input
-					label="Eligibility"
-					placeholder="e.g., Open to all B.Tech students"
-					error={errors.eligibility?.message}
-					{...form.register("eligibility", { setValueAs: toNullableText })}
+				<EligibilityFields
+					eligibility={(form.watch("eligibility") as EligibilityTier | undefined) ?? "open"}
+					onEligibilityChange={(val) => {
+						form.setValue("eligibility", val, { shouldDirty: true });
+					}}
+					eligibilityLabel={
+						typeof form.watch("eligibilityLabel") === "string"
+							? (form.watch("eligibilityLabel") as string)
+							: ""
+					}
+					onEligibilityLabelChange={(val) => {
+						form.setValue("eligibilityLabel", val, { shouldDirty: true });
+					}}
+					eligibilityNote={
+						typeof form.watch("eligibilityNote") === "string"
+							? (form.watch("eligibilityNote") as string)
+							: ""
+					}
+					onEligibilityNoteChange={(val) => {
+						form.setValue("eligibilityNote", val, { shouldDirty: true });
+					}}
+					allowedDepartmentsText={allowedDepartmentsText}
+					onAllowedDepartmentsTextChange={(val) => {
+						setAllowedDepartmentsText(val);
+						setExtraDirty(true);
+					}}
+					errors={{
+						eligibility: errors.eligibility?.message,
+						eligibilityLabel: errors.eligibilityLabel?.message,
+						eligibilityNote: errors.eligibilityNote?.message,
+						allowedDepartments: errors.allowedDepartments?.message,
+					}}
 				/>
 				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<Select

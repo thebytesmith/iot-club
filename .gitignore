@@ -9,3 +9,5 @@ test-results/
 *.tsbuildinfo
 temp
 .vercel
+backups/
+*.gz

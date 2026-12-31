@@ -9,6 +9,16 @@ import type {
   HomeSocialLinkDto,
 } from "@iot-club/shared";
 
+interface IHomeMaintenanceConfig {
+  enabled: boolean;
+  title?: string;
+  message?: string;
+  startsAt?: Date | null;
+  expectedReturnAt?: Date | null;
+  updatedAt?: Date;
+  updatedBy?: mongoose.Types.ObjectId;
+}
+
 interface IHomeHeroSlide {
   targetType: HeroSlideTargetType;
   targetId: mongoose.Types.ObjectId;
@@ -20,6 +30,7 @@ interface IHomeHeroSlide {
 export interface IHomePageConfig extends Document {
   key: "primary";
   navbarLogo?: HomeNavbarLogoDto;
+  maintenance?: IHomeMaintenanceConfig;
   heroMode?: HeroMode;
   heroSlides?: IHomeHeroSlide[];
   hero: {
@@ -153,6 +164,15 @@ const homePageConfigSchema = new Schema<IHomePageConfig>(
       required: true,
     },
     navbarLogo: { type: homeNavbarLogoSubSchema, required: false },
+    maintenance: {
+      enabled: { type: Boolean, default: false },
+      title: { type: String, trim: true, maxlength: 80 },
+      message: { type: String, trim: true, maxlength: 280 },
+      startsAt: { type: Date, default: null },
+      expectedReturnAt: { type: Date, default: null },
+      updatedAt: { type: Date },
+      updatedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    },
     heroMode: {
       type: String,
       enum: ["default", "featured"],

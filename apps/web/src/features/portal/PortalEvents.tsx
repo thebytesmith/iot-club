@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
   ArrowUpRight,
   Calendar,
   Mic,
@@ -10,19 +11,19 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import type {
-  EventDto,
-  EventType,
-  HackathonDto,
-  HomePageConfigDto,
-  MediaAssetDto,
+import {
+  getEligibilityDisplayLabel,
+  type EventDto,
+  type EventType,
+  type HackathonDto,
+  type HomePageConfigDto,
+  type MediaAssetDto,
 } from "@iot-club/shared";
-import buttonYellow from "../../assets/portal/button_y1.webp";
-import eventCardFrame from "../../assets/portal/event_card_frame.webp";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { formatDateTime } from "../../lib/format-date";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
+import { useDotSpotlight } from "./useDotSpotlight";
 
 function formatBadgeDate(iso: string): { day: string; month: string } {
   const date = new Date(iso);
@@ -58,6 +59,8 @@ interface HomePortalItem {
   venue?: string;
   banner?: MediaAssetDto | null;
   eventType?: EventType;
+  eligibility?: string;
+  eligibilityLabel?: string;
   detailPath: string;
   rawEvent?: EventDto;
 }
@@ -79,124 +82,106 @@ function EventPortalCard({
       ? Trophy
       : HOME_EVENT_ICONS[item.eventType ?? "session"];
   const isUpcomingStatus = item.status === "upcoming";
+  const categoryLabel =
+    item.kind === "hackathon"
+      ? "Hackathon"
+      : (item.eventType ?? "event").replace("_", " ");
 
   return (
-    <article className="event-card">
-      <div className="event-card__photo-slot">
+    <article className="portal-event-card">
+      <div className="portal-event-card__poster">
         {item.banner?.url ? (
           <img
             src={item.banner.url}
             alt={item.banner.alt || item.title}
-            className="event-card__photo"
+            className="portal-event-card__photo"
             loading="lazy"
             draggable={false}
           />
         ) : (
-          <div className="event-card__photo-placeholder">
+          <div className="portal-event-card__photo-placeholder">
             <EventIcon className="h-8 w-8" aria-hidden="true" />
-            <span className="event-card__photo-badge">
-              {item.kind === "hackathon"
-                ? "Hackathon"
-                : (item.eventType ?? "event").replace("_", " ")}
+            <span className="portal-event-card__photo-badge">
+              {categoryLabel}
             </span>
           </div>
         )}
+
+        <div
+          className={`portal-event-card__date tabular-nums ${
+            sectionKind === "upcoming"
+              ? "portal-event-card__date--upcoming"
+              : "portal-event-card__date--past"
+          }`}
+        >
+          <span className="portal-event-card__date-day">{badge.day}</span>
+          <span className="portal-event-card__date-month">{badge.month}</span>
+        </div>
       </div>
 
-      <div className="event-card__frame-wrap" aria-hidden="true">
-        <img
-          src={eventCardFrame}
-          alt=""
-          className="event-card__frame-img"
-          draggable={false}
-        />
-      </div>
+      <div className="portal-event-card__body">
+        <div className="portal-event-card__badges">
+          <span className="portal-event-card__chip">{categoryLabel}</span>
+          <span className="portal-event-card__chip">
+            {getEligibilityDisplayLabel(item)}
+          </span>
+          {isUpcomingStatus ? (
+            <span className="portal-event-card__chip portal-event-card__chip--upcoming">
+              Upcoming
+            </span>
+          ) : null}
+        </div>
 
-      <div className="event-card__date tabular-nums">
-        <span>{badge.day}</span>
-        <span>{badge.month}</span>
-      </div>
-
-      <div className="event-card__meta">
-        {item.kind === "hackathon" || isUpcomingStatus ? (
-          <div className="event-card__badges">
-            {item.kind === "hackathon" ? (
-              <span className="event-card__chip">Hackathon</span>
-            ) : null}
-            {isUpcomingStatus ? (
-              <span className="event-card__chip event-card__chip--upcoming">
-                Upcoming
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <h4 className="event-card__title" title={item.title}>
+        <h4 className="portal-event-card__title" title={item.title}>
           {item.title}
         </h4>
+
         {isUpcomingStatus && item.registrationOpensAt ? (
-          <p className="event-card__opens tabular-nums">
+          <p className="portal-event-card__opens tabular-nums">
             Opens {formatDateTime(item.registrationOpensAt)}
           </p>
         ) : (
-          <p className="event-card__desc">{item.description}</p>
+          <p className="portal-event-card__desc">{item.description}</p>
         )}
       </div>
 
-      {sectionKind === "upcoming" ? (
-        <Link
-          to={item.detailPath}
-          className="event-card__action"
-          aria-label={
-            isAdmin || isUpcomingStatus
-              ? `View ${item.title} details`
-              : `Register for ${item.title}`
-          }
-        >
-          <img
-            src={buttonYellow}
-            alt=""
-            className="event-card__action-bg"
-            aria-hidden="true"
-            draggable={false}
-          />
-          <span className="event-card__action-label">
-            {isAdmin || isUpcomingStatus ? "View" : "Register"}
-          </span>
-        </Link>
-      ) : item.rawEvent ? (
-        <button
-          type="button"
-          className="event-card__action"
-          aria-label={`View ${item.title} details`}
-          onClick={() => {
-            if (item.rawEvent) onViewPast?.(item.rawEvent);
-          }}
-        >
-          <img
-            src={buttonYellow}
-            alt=""
-            className="event-card__action-bg"
-            aria-hidden="true"
-            draggable={false}
-          />
-          <span className="event-card__action-label">View</span>
-        </button>
-      ) : (
-        <Link
-          to={item.detailPath}
-          className="event-card__action"
-          aria-label={`View ${item.title} details`}
-        >
-          <img
-            src={buttonYellow}
-            alt=""
-            className="event-card__action-bg"
-            aria-hidden="true"
-            draggable={false}
-          />
-          <span className="event-card__action-label">View</span>
-        </Link>
-      )}
+      <div className="portal-event-card__footer">
+        {sectionKind === "upcoming" ? (
+          <Link
+            to={item.detailPath}
+            className="portal-event-card__action portal-event-card__action--upcoming"
+            aria-label={
+              isAdmin || isUpcomingStatus
+                ? `View ${item.title} details`
+                : `Register for ${item.title}`
+            }
+          >
+            <span>{isAdmin || isUpcomingStatus ? "View Details" : "Register"}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ) : item.rawEvent ? (
+          <button
+            type="button"
+            className="portal-event-card__action portal-event-card__action--past"
+            aria-label={`View ${item.title} details`}
+            onClick={() => {
+              if (item.rawEvent) onViewPast?.(item.rawEvent);
+            }}
+          >
+            <span>View Details</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : (
+          <Link
+            to={item.detailPath}
+            className="portal-event-card__action portal-event-card__action--past"
+            aria-label={`View ${item.title} details`}
+          >
+            <span>View Details</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
     </article>
   );
 }
@@ -208,6 +193,7 @@ export function PortalEvents({
 }) {
   const [selectedEvent, setSelectedEvent] = useState<EventDto | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const dotRef = useDotSpotlight<HTMLElement>();
 
   const eventsQuery = useQuery({
     queryKey: ["public-home-events"],
@@ -247,6 +233,10 @@ export function PortalEvents({
         venue: ev.venue,
         banner: ev.banner ?? null,
         eventType: ev.type,
+        ...(ev.eligibility ? { eligibility: ev.eligibility } : {}),
+        ...(ev.eligibilityLabel
+          ? { eligibilityLabel: ev.eligibilityLabel }
+          : {}),
         detailPath: `/events/${ev.id}`,
         rawEvent: ev,
       };
@@ -282,6 +272,10 @@ export function PortalEvents({
         registrationOpensAt: hack.registrationOpensAt,
         venue: hack.venue,
         banner: hack.banner ?? null,
+        eligibility: hack.eligibility,
+        ...(hack.eligibilityLabel
+          ? { eligibilityLabel: hack.eligibilityLabel }
+          : {}),
         detailPath: `/events/${hack.slug}`,
       };
       if (
@@ -324,9 +318,10 @@ export function PortalEvents({
 
   return (
     <section
+      ref={dotRef}
       id="events"
       tabIndex={-1}
-      className="portal-events"
+      className="portal-events dot-paper-surface"
       aria-labelledby="events-heading"
     >
       <div className="portal-events__inner">

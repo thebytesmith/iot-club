@@ -2,6 +2,7 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
+  hasSpecificEligibility,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type HackathonDto,
@@ -11,6 +12,7 @@ import {
 import { apiRequest } from "../../lib/api-client";
 import { useToast } from "../../components/ui/toast-context";
 import { CopyButton } from "../../components/ui/CopyButton";
+import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
 import { Button, Input } from "../../components/ui/Primitives";
 import {
   HackathonLeaderSection,
@@ -28,6 +30,7 @@ import { TeamScreenshotPicker } from "../hackathons/components/HackathonTeamRost
 function buildInitialRosterRows(
   minTeamSize: number,
   existingTeam?: HackathonTeamDto,
+  defaultBranch = "",
 ): RosterFormRow[] {
   if (existingTeam) {
     const teammates = existingTeam.roster
@@ -38,7 +41,7 @@ function buildInitialRosterRows(
         email: m.email ?? "",
         phone: m.phone ?? "",
         college: m.college ?? "",
-        branch: m.branch ?? "",
+        branch: defaultBranch || (m.branch ?? ""),
         year: m.year != null ? String(m.year) : "",
       }));
     const needed = Math.max(0, minTeamSize - 1 - teammates.length);
@@ -50,7 +53,7 @@ function buildInitialRosterRows(
         email: "",
         phone: "",
         college: "",
-        branch: "",
+        branch: defaultBranch,
         year: "",
       })),
     ];
@@ -62,7 +65,7 @@ function buildInitialRosterRows(
     email: "",
     phone: "",
     college: "",
-    branch: "",
+    branch: defaultBranch,
     year: "",
   }));
 }
@@ -89,8 +92,17 @@ export function HackathonRegistrationForm({
     (_, idx) => minSize + idx,
   );
 
+  const allowedDepartments = hackathon.allowedDepartments ?? [];
+  const lockedDepartment =
+    allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "";
+  const needsEligibilityConfirm = hasSpecificEligibility(hackathon);
+
   const existingLeader = existingTeam?.roster.find((m) => m.role === "leader");
-  const initialRows = buildInitialRosterRows(minSize, existingTeam);
+  const initialRows = buildInitialRosterRows(
+    minSize,
+    existingTeam,
+    lockedDepartment,
+  );
 
   const [teamName, setTeamName] = useState(existingTeam?.name ?? "");
   const [teamCollege, setTeamCollege] = useState(
@@ -99,9 +111,10 @@ export function HackathonRegistrationForm({
   const [selectedSize, setSelectedSize] = useState(
     Math.min(maxSize, Math.max(minSize, initialRows.length + 1)),
   );
-  const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() =>
-    buildLeaderFormState(profileUser, existingLeader),
-  );
+  const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() => {
+    const base = buildLeaderFormState(profileUser, existingLeader);
+    return lockedDepartment ? { ...base, branch: lockedDepartment } : base;
+  });
   const [rosterRows, setRosterRows] = useState<RosterFormRow[]>(initialRows);
   const requestedTrack = searchParams.get("track") ?? "";
   const [selectedTrack, setSelectedTrack] = useState(
@@ -117,6 +130,7 @@ export function HackathonRegistrationForm({
   );
   const [accuracyConfirmed, setAccuracyConfirmed] = useState(isEditMode);
   const [rulesAccepted, setRulesAccepted] = useState(isEditMode);
+  const [eligibilityConfirmed, setEligibilityConfirmed] = useState(isEditMode);
   const createdTeamIdRef = useRef<string | null>(null);
 
   const handleSizeChange = (nextSize: number) => {
@@ -133,7 +147,7 @@ export function HackathonRegistrationForm({
           email: "",
           phone: "",
           college: "",
-          branch: "",
+          branch: lockedDepartment,
           year: "",
         })),
       ];
@@ -161,6 +175,9 @@ export function HackathonRegistrationForm({
             JSON.stringify({
               ...(trimmedUtr ? { utrNumber: trimmedUtr } : {}),
               ...(nonRefundableAccepted ? { nonRefundableAccepted: true } : {}),
+              ...(needsEligibilityConfirm && eligibilityConfirmed
+                ? { eligibilityConfirmed: true }
+                : {}),
             }),
           );
           formData.append("screenshot", screenshotFile);
@@ -176,6 +193,9 @@ export function HackathonRegistrationForm({
           body: {
             ...(trimmedUtr ? { utrNumber: trimmedUtr } : {}),
             ...(nonRefundableAccepted ? { nonRefundableAccepted: true } : {}),
+            ...(needsEligibilityConfirm && eligibilityConfirmed
+              ? { eligibilityConfirmed: true }
+              : {}),
           },
         });
       };
@@ -255,7 +275,13 @@ export function HackathonRegistrationForm({
       pushErrorToast({ message: "Team name must be at least 2 characters." });
       return;
     }
-    if (!isLeaderFormValid(leaderForm, hackathon.eligibility)) {
+    if (
+      !isLeaderFormValid(
+        leaderForm,
+        hackathon.eligibility,
+        allowedDepartments,
+      )
+    ) {
       pushErrorToast({
         message:
           hackathon.eligibility === "college"
@@ -264,9 +290,22 @@ export function HackathonRegistrationForm({
       });
       return;
     }
-    if (selectedSize > 1 && !isRosterRowsValid(rosterRows, hackathon.eligibility)) {
+    if (
+      selectedSize > 1 &&
+      !isRosterRowsValid(
+        rosterRows,
+        hackathon.eligibility,
+        allowedDepartments,
+      )
+    ) {
       pushErrorToast({
         message: "Complete all required details for every team member.",
+      });
+      return;
+    }
+    if (needsEligibilityConfirm && !eligibilityConfirmed) {
+      pushErrorToast({
+        message: "Please tick the confirmation box before registering.",
       });
       return;
     }
@@ -393,6 +432,7 @@ export function HackathonRegistrationForm({
           onChange={setLeaderForm}
           profileUser={profileUser}
           eligibility={hackathon.eligibility}
+          allowedDepartments={allowedDepartments}
           disabled={submitMutation.isPending}
         />
       </section>
@@ -413,6 +453,7 @@ export function HackathonRegistrationForm({
             minTeamSize={selectedSize}
             maxTeamSize={selectedSize}
             eligibility={hackathon.eligibility}
+            allowedDepartments={allowedDepartments}
             disabled={submitMutation.isPending}
           />
         </section>
@@ -473,6 +514,15 @@ export function HackathonRegistrationForm({
         </section>
       ) : null}
 
+      {needsEligibilityConfirm ? (
+        <EligibilityConfirmBox
+          item={hackathon}
+          checked={eligibilityConfirmed}
+          onChange={setEligibilityConfirmed}
+          disabled={submitMutation.isPending}
+        />
+      ) : null}
+
       {hackathon.requiresPayment && paymentStepNumber ? (
         <section className="space-y-4">
           <div className="flex items-center gap-2 border-b border-line pb-2">
@@ -483,41 +533,47 @@ export function HackathonRegistrationForm({
               Payment Verification
             </h2>
           </div>
-          <div className="grid grid-cols-1 gap-4 rounded-md border border-line bg-subtle p-4 sm:grid-cols-[auto_1fr]">
-            {hackathon.paymentQrUrl ? (
-              <img
-                src={hackathon.paymentQrUrl}
-                alt="Hackathon UPI payment QR code"
-                className="h-36 w-36 rounded border border-line bg-surface object-contain p-1"
-              />
-            ) : null}
-            <div className="space-y-2 text-xs text-ink-secondary">
-              <p className="font-mono text-sm font-bold text-ink-primary tabular-nums">
-                Team Registration Fee: ₹{hackathon.feeAmount ?? 0}
-              </p>
-              {hackathon.upiId ? (
-                <div className="flex flex-wrap items-center gap-2 font-mono">
-                  <span>UPI ID: {hackathon.upiId}</span>
-                  <CopyButton value={hackathon.upiId} label="Copy UPI ID" />
-                </div>
-              ) : null}
-              {hackathon.bankingName ? (
-                <p className="font-mono">
-                  Account Name: {hackathon.bankingName}
-                </p>
-              ) : null}
-              {hackathon.paymentInstructions ? (
-                <p className="whitespace-pre-line">
-                  {hackathon.paymentInstructions}
-                </p>
-              ) : (
-                <p>
-                  One 12-digit UPI Transaction ID and payment screenshot
-                  covers the entire team.
-                </p>
-              )}
+          {needsEligibilityConfirm && !eligibilityConfirmed ? (
+            <div className="rounded-md border border-line bg-subtle p-4 text-xs text-ink-secondary">
+              Tick the box above to show the payment QR.
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 rounded-md border border-line bg-subtle p-4 sm:grid-cols-[auto_1fr]">
+              {hackathon.paymentQrUrl ? (
+                <img
+                  src={hackathon.paymentQrUrl}
+                  alt="Hackathon UPI payment QR code"
+                  className="h-36 w-36 rounded border border-line bg-surface object-contain p-1"
+                />
+              ) : null}
+              <div className="space-y-2 text-xs text-ink-secondary">
+                <p className="font-mono text-sm font-bold text-ink-primary tabular-nums">
+                  Team Registration Fee: ₹{hackathon.feeAmount ?? 0}
+                </p>
+                {hackathon.upiId ? (
+                  <div className="flex flex-wrap items-center gap-2 font-mono">
+                    <span>UPI ID: {hackathon.upiId}</span>
+                    <CopyButton value={hackathon.upiId} label="Copy UPI ID" />
+                  </div>
+                ) : null}
+                {hackathon.bankingName ? (
+                  <p className="font-mono">
+                    Account Name: {hackathon.bankingName}
+                  </p>
+                ) : null}
+                {hackathon.paymentInstructions ? (
+                  <p className="whitespace-pre-line">
+                    {hackathon.paymentInstructions}
+                  </p>
+                ) : (
+                  <p>
+                    One 12-digit UPI Transaction ID and payment screenshot
+                    covers the entire team.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
@@ -601,7 +657,10 @@ export function HackathonRegistrationForm({
           type="submit"
           variant="primary"
           className="w-full"
-          disabled={submitMutation.isPending}
+          disabled={
+            submitMutation.isPending ||
+            (needsEligibilityConfirm && !eligibilityConfirmed)
+          }
         >
           {submitMutation.isPending
             ? isEditMode

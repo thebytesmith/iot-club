@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import {
+  hasSpecificEligibility,
+  isDepartmentAllowed,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type EventDto,
@@ -22,6 +24,7 @@ export function validateAndBuildParticipationPayload(params: {
   isCompetition: boolean;
   screenshotFile: File | null;
   customAnswers: Record<string, string | boolean>;
+  eligibilityConfirmed?: boolean;
   setError: UseFormSetError<ParticipateFormValues>;
   setScreenshotError: (msg: string | null) => void;
   setCustomErrors: (errors: Record<string, string>) => void;
@@ -33,6 +36,7 @@ export function validateAndBuildParticipationPayload(params: {
     isCompetition,
     screenshotFile,
     customAnswers,
+    eligibilityConfirmed,
     setError,
     setScreenshotError,
     setCustomErrors,
@@ -57,6 +61,26 @@ export function validateAndBuildParticipationPayload(params: {
         "Please create a password (minimum 10 characters) to access your Participant Dashboard.",
       );
     }
+  }
+
+  const allowedDepartments = event.allowedDepartments ?? [];
+  const resolvedDepartment =
+    allowedDepartments.length === 1
+      ? allowedDepartments[0]
+      : (values.organization?.trim() ?? "");
+
+  if (
+    allowedDepartments.length > 0 &&
+    !isDepartmentAllowed(resolvedDepartment, allowedDepartments)
+  ) {
+    setError("organization", {
+      message: "Please select an allowed department.",
+    });
+    throw new Error("Please select an allowed department.");
+  }
+
+  if (hasSpecificEligibility(event) && !eligibilityConfirmed) {
+    throw new Error("Please tick the confirmation box before registering.");
   }
 
   const trimmedUtr = values.utrNumber?.trim() ?? "";
@@ -107,7 +131,10 @@ export function validateAndBuildParticipationPayload(params: {
           ...(values.password ? { password: values.password } : {}),
         }),
     ...(values.phone ? { phone: values.phone } : {}),
-    ...(values.organization ? { organization: values.organization } : {}),
+    ...(resolvedDepartment ? { organization: resolvedDepartment } : {}),
+    ...(hasSpecificEligibility(event) && eligibilityConfirmed
+      ? { eligibilityConfirmed: true }
+      : {}),
     ...(values.enrollmentNumber
       ? { enrollmentNumber: values.enrollmentNumber }
       : {}),
@@ -216,15 +243,53 @@ export function EventParticipationPortalDialog({
   onConfirmClose: () => void;
   children: ReactNode;
 }) {
+  const scrimMouseDownRef = useRef(false);
+  const keepEditingRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!portalConfirmCloseOpen) return undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      keepEditingRef.current?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [portalConfirmCloseOpen]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (portalConfirmCloseOpen) {
+          e.stopPropagation();
+          onCancelConfirm();
+          return;
+        }
+        onRequestClose();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [portalConfirmCloseOpen, onCancelConfirm, onRequestClose]);
+
   return (
     <>
       <div
         className="portal-brutal-modal-backdrop"
         role="dialog"
         aria-modal="true"
+        aria-hidden={portalConfirmCloseOpen || undefined}
         aria-labelledby="portal-participate-title"
+        onMouseDown={(e) => {
+          scrimMouseDownRef.current = e.target === e.currentTarget;
+        }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) onRequestClose();
+          const startedOnScrim = scrimMouseDownRef.current;
+          scrimMouseDownRef.current = false;
+          if (startedOnScrim && e.target === e.currentTarget) {
+            onRequestClose();
+          }
         }}
       >
         <div className="portal-brutal-modal">
@@ -253,7 +318,11 @@ export function EventParticipationPortalDialog({
         title="Discard unsaved changes?"
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onCancelConfirm}>
+            <Button
+              ref={keepEditingRef}
+              variant="secondary"
+              onClick={onCancelConfirm}
+            >
               Keep Editing
             </Button>
             <Button variant="danger" onClick={onConfirmClose}>
@@ -263,7 +332,7 @@ export function EventParticipationPortalDialog({
         }
       >
         <p className="text-sm text-ink-secondary">
-          You have unsaved changes. Discard them and close this form?
+          You have edits that haven&apos;t been saved yet.
         </p>
       </Modal>
     </>

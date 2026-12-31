@@ -46,6 +46,9 @@ export interface IHackathon extends Document {
   minTeamSize: number;
   maxTeamSize: number;
   eligibility?: HackathonEligibility;
+  eligibilityLabel?: string;
+  eligibilityNote?: string;
+  allowedDepartments: string[];
   rubric: IRubricCriterion[];
   requiresPayment: boolean;
   feeAmount?: number | null;
@@ -113,6 +116,9 @@ const hackathonSchema = new Schema<IHackathon>(
       enum: HACKATHON_ELIGIBILITIES,
       default: "open",
     },
+    eligibilityLabel: { type: String, trim: true, maxlength: 60 },
+    eligibilityNote: { type: String, trim: true, maxlength: 240 },
+    allowedDepartments: { type: [String], default: [] },
     rubric: [
       {
         key: { type: String, required: true },

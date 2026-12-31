@@ -1,4 +1,5 @@
 export * from "./enums.js";
+export * from "./eligibility.js";
 export * from "./envelope.js";
 export * from "./utils/academic-year.js";
 export * from "./utils/format-date.js";

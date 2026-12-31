@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { UserPublicDto, UserRole } from "@iot-club/shared";
 import { AuthContext, type AuthState } from "../../lib/auth-store";
+import { ThemeProvider } from "../../lib/theme-context";
 import { AppShell } from "./AppShell";
 
 function makeUser(role: UserRole, fullName = "Aarav Sharma"): UserPublicDto {
@@ -31,13 +32,15 @@ function renderShell(role: UserRole, fullName = "Aarav Sharma") {
   };
 
   render(
-    <AuthContext.Provider value={authValue}>
-      <MemoryRouter initialEntries={["/dashboard/events"]}>
-        <AppShell>
-          <div>Workspace Body</div>
-        </AppShell>
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <ThemeProvider>
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={["/dashboard/events"]}>
+          <AppShell>
+            <div>Workspace Body</div>
+          </AppShell>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </ThemeProvider>,
   );
 
   return { logoutMock };
@@ -211,19 +214,21 @@ describe("AppShell navigation, navbar dropdown, and footer", () => {
     expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 
-  it("defaults dashboard theme to dark and toggles between dark and light mode", async () => {
+  it("defaults dashboard theme to dark and toggles between dark and light mode inside the account menu", async () => {
     const user = userEvent.setup();
     renderShell("admin");
 
     const themeRoot = document.querySelector(".dashboard-theme");
     expect(themeRoot).toHaveAttribute("data-theme", "dark");
 
-    const toggle = screen.getByRole("button", { name: /switch to light mode/i });
+    await user.click(
+      screen.getByRole("button", { name: /account menu for/i }),
+    );
+    const toggle = screen.getByRole("menuitem", { name: /theme/i });
+    expect(toggle).toHaveTextContent(/dark/i);
     await user.click(toggle);
 
     expect(themeRoot).toHaveAttribute("data-theme", "light");
-    expect(
-      screen.getByRole("button", { name: /switch to dark mode/i }),
-    ).toBeInTheDocument();
+    expect(toggle).toHaveTextContent(/light/i);
   });
 });

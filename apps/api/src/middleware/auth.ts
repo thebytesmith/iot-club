@@ -11,7 +11,7 @@ import {
   type AuthContext,
 } from "./request-id.js";
 
-async function authenticateFromHeader(
+export async function authenticateFromHeader(
   req: Request,
 ): Promise<AuthContext | null> {
   const authHeader = req.header("authorization");

@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { getEligibilityDisplayLabel } from "@iot-club/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Calendar, ExternalLink, MapPin, Users } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
@@ -154,9 +155,7 @@ export function PublicHackathonDetailPage({
                 </span>
                 <span className="brutal-pill">Hackathon</span>
                 <span className="brutal-pill">
-                  {data.hackathon.eligibility === "college"
-                    ? "College Level"
-                    : "Open to All"}
+                  {getEligibilityDisplayLabel(data.hackathon)}
                 </span>
                 <span className="brutal-pill tabular-nums">
                   Team Size {data.hackathon.minTeamSize}–

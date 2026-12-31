@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import {
   DEFAULT_FOOTER_LINKS,
   DEFAULT_HOME_PAGE_CONFIG,
+  getMaintenancePhase,
   type EventType,
   type HeroMode,
   type HeroSelectableItemDto,
@@ -9,7 +10,9 @@ import {
   type HeroSlideDto,
   type HomePageConfigDto,
   type HomePageResponseDto,
+  type MaintenanceDto,
   type ProjectDto,
+  type SiteStatusDto,
   type UpdateHomePageConfigInput,
   type UserRole,
 } from "@iot-club/shared";
@@ -73,6 +76,21 @@ function toHomeConfigDto(doc: IHomePageConfig | null): HomePageConfigDto {
           alt: doc.navbarLogo.alt,
         }
       : null,
+    maintenance: {
+      enabled: Boolean(doc.maintenance?.enabled),
+      title:
+        (doc.maintenance?.title ?? "").trim() ||
+        DEFAULT_HOME_PAGE_CONFIG.maintenance.title,
+      message:
+        (doc.maintenance?.message ?? "").trim() ||
+        DEFAULT_HOME_PAGE_CONFIG.maintenance.message,
+      startsAt: doc.maintenance?.startsAt
+        ? new Date(doc.maintenance.startsAt).toISOString()
+        : null,
+      expectedReturnAt: doc.maintenance?.expectedReturnAt
+        ? new Date(doc.maintenance.expectedReturnAt).toISOString()
+        : null,
+    },
     heroMode: doc.heroMode === "featured" ? "featured" : "default",
     heroSlides: (doc.heroSlides ?? []).map((slide) => ({
       targetType: slide.targetType,
@@ -555,6 +573,23 @@ export async function updateHomePageConfig(
       {
         $set: {
           key: "primary",
+          maintenance: {
+            enabled: normalizedPayload.maintenance.enabled,
+            title:
+              (normalizedPayload.maintenance.title ?? "").trim() ||
+              DEFAULT_HOME_PAGE_CONFIG.maintenance.title,
+            message:
+              (normalizedPayload.maintenance.message ?? "").trim() ||
+              DEFAULT_HOME_PAGE_CONFIG.maintenance.message,
+            expectedReturnAt: normalizedPayload.maintenance.expectedReturnAt
+              ? new Date(normalizedPayload.maintenance.expectedReturnAt)
+              : null,
+            startsAt: normalizedPayload.maintenance.startsAt
+              ? new Date(normalizedPayload.maintenance.startsAt)
+              : null,
+            updatedAt: new Date(),
+            updatedBy: new mongoose.Types.ObjectId(actorId),
+          },
           heroMode: normalizedPayload.heroMode,
           heroSlides: uniqueSlides.map((s) => ({
             targetType: s.targetType,
@@ -590,6 +625,7 @@ export async function updateHomePageConfig(
         targetType: "HomePageConfig",
         targetId: saved._id.toString(),
         after: {
+          maintenanceEnabled: normalizedPayload.maintenance.enabled,
           heroMode: normalizedPayload.heroMode,
           heroSlidesCount: uniqueSlides.length,
           peopleCount: normalizedPeople.length,
@@ -623,6 +659,13 @@ export async function updateHomePageConfig(
   }
 
   const config = toHomeConfigDto(updatedDoc);
+  maintenanceCache = {
+    enabled: config.maintenance.enabled,
+    startsAt: config.maintenance.startsAt
+      ? new Date(config.maintenance.startsAt)
+      : null,
+    expiresAt: Date.now() + MAINTENANCE_CACHE_TTL_MS,
+  };
   const [featuredProjects, heroSlides] = await Promise.all([
     resolveFeaturedProjects(config.projectsSection.featuredProjectIds),
     config.heroMode === "featured"
@@ -656,4 +699,187 @@ export async function uploadHomeLogoMedia(
   }
   assertValidRasterImage(buffer);
   return mediaStorage.uploadImage(buffer, "home-branding");
+}
+
+const MAINTENANCE_CACHE_TTL_MS = 5_000;
+let maintenanceCache: {
+  enabled: boolean;
+  startsAt: Date | null;
+  expiresAt: number;
+} | null = null;
+
+export async function isMaintenanceEnabled(): Promise<boolean> {
+  const now = Date.now();
+  if (maintenanceCache && maintenanceCache.expiresAt > now) {
+    return getMaintenancePhase(maintenanceCache, now) === "active";
+  }
+
+  const doc = await HomePageConfigModel.findOne({ key: "primary" })
+    .select("maintenance.enabled maintenance.startsAt")
+    .lean();
+  const enabled = Boolean(doc?.maintenance?.enabled);
+  const startsAt = doc?.maintenance?.startsAt
+    ? new Date(doc.maintenance.startsAt)
+    : null;
+  maintenanceCache = {
+    enabled,
+    startsAt,
+    expiresAt: now + MAINTENANCE_CACHE_TTL_MS,
+  };
+  return getMaintenancePhase(maintenanceCache, now) === "active";
+}
+
+export async function getPublicSiteStatus(): Promise<SiteStatusDto> {
+  const doc = await HomePageConfigModel.findOne({ key: "primary" })
+    .select(
+      "maintenance.enabled maintenance.title maintenance.message maintenance.startsAt maintenance.expectedReturnAt",
+    )
+    .lean();
+  const m = doc?.maintenance;
+  const enabled = Boolean(m?.enabled);
+  const startsAtDate = m?.startsAt ? new Date(m.startsAt) : null;
+  maintenanceCache = {
+    enabled,
+    startsAt: startsAtDate,
+    expiresAt: Date.now() + MAINTENANCE_CACHE_TTL_MS,
+  };
+  const maintenance: MaintenanceDto = {
+    enabled,
+    title:
+      (m?.title ?? "").trim() || DEFAULT_HOME_PAGE_CONFIG.maintenance.title,
+    message:
+      (m?.message ?? "").trim() ||
+      DEFAULT_HOME_PAGE_CONFIG.maintenance.message,
+    startsAt: startsAtDate ? startsAtDate.toISOString() : null,
+    expectedReturnAt: m?.expectedReturnAt
+      ? new Date(m.expectedReturnAt).toISOString()
+      : null,
+  };
+  return {
+    maintenance,
+    phase: getMaintenancePhase(maintenance),
+  };
+}
+
+export async function updateMaintenanceConfig(
+  actorId: string,
+  actorRole: UserRole,
+  input: MaintenanceDto,
+  meta: RequestMeta,
+): Promise<SiteStatusDto> {
+  if (actorRole !== "admin") {
+    throw forbidden("Only admins can update site maintenance settings");
+  }
+
+  const nextMaintenance = {
+    enabled: input.enabled,
+    title:
+      (input.title ?? "").trim() ||
+      DEFAULT_HOME_PAGE_CONFIG.maintenance.title ||
+      "We're tuning a few things",
+    message:
+      (input.message ?? "").trim() ||
+      DEFAULT_HOME_PAGE_CONFIG.maintenance.message ||
+      "The IoT Club portal is taking a quick pit stop for updates. Check back in a bit.",
+    startsAt: input.startsAt ? new Date(input.startsAt) : null,
+    expectedReturnAt: input.expectedReturnAt
+      ? new Date(input.expectedReturnAt)
+      : null,
+    updatedAt: new Date(),
+    updatedBy: new mongoose.Types.ObjectId(actorId),
+  };
+
+  const saved = await withTransaction(async (session) => {
+    const existing = await HomePageConfigModel.findOne({
+      key: "primary",
+    }).session(session);
+
+    let updated: IHomePageConfig | null;
+    if (existing) {
+      updated = await HomePageConfigModel.findOneAndUpdate(
+        { key: "primary" },
+        {
+          $set: {
+            maintenance: nextMaintenance,
+            updatedBy: new mongoose.Types.ObjectId(actorId),
+          },
+        },
+        { returnDocument: "after", session },
+      );
+    } else {
+      const created = new HomePageConfigModel({
+        key: "primary",
+        hero: DEFAULT_HOME_PAGE_CONFIG.hero,
+        about: DEFAULT_HOME_PAGE_CONFIG.about,
+        projectsSection: {
+          label: DEFAULT_HOME_PAGE_CONFIG.projectsSection.label,
+          featuredProjectIds: [],
+        },
+        eventsSection: DEFAULT_HOME_PAGE_CONFIG.eventsSection,
+        peopleSection: DEFAULT_HOME_PAGE_CONFIG.peopleSection,
+        joinSection: DEFAULT_HOME_PAGE_CONFIG.joinSection,
+        socialLinks: DEFAULT_HOME_PAGE_CONFIG.socialLinks,
+        footer: DEFAULT_HOME_PAGE_CONFIG.footer,
+        heroMode: DEFAULT_HOME_PAGE_CONFIG.heroMode,
+        heroSlides: [],
+        maintenance: nextMaintenance,
+        updatedBy: new mongoose.Types.ObjectId(actorId),
+      });
+      updated = await created.save({ session });
+    }
+
+    if (!updated) {
+      throw badRequest("Failed to update maintenance settings");
+    }
+
+    await recordAuditLog(
+      {
+        actorId,
+        actorRole,
+        action: "MAINTENANCE_MODE_UPDATED",
+        targetType: "HomePageConfig",
+        targetId: updated._id.toString(),
+        after: {
+          enabled: nextMaintenance.enabled,
+          expectedReturnAt: nextMaintenance.expectedReturnAt
+            ? nextMaintenance.expectedReturnAt.toISOString()
+            : null,
+        },
+        requestId: meta.requestId,
+        ...(meta.ipAddress ? { ipAddress: meta.ipAddress } : {}),
+        ...(meta.userAgent ? { userAgent: meta.userAgent } : {}),
+      },
+      session,
+    );
+
+    return updated;
+  });
+
+  const savedStartsAt = saved.maintenance?.startsAt
+    ? new Date(saved.maintenance.startsAt)
+    : null;
+  maintenanceCache = {
+    enabled: Boolean(saved.maintenance?.enabled),
+    startsAt: savedStartsAt,
+    expiresAt: Date.now() + MAINTENANCE_CACHE_TTL_MS,
+  };
+
+  const maintenance: MaintenanceDto = {
+    enabled: Boolean(saved.maintenance?.enabled),
+    title:
+      (saved.maintenance?.title ?? "").trim() ||
+      DEFAULT_HOME_PAGE_CONFIG.maintenance.title,
+    message:
+      (saved.maintenance?.message ?? "").trim() ||
+      DEFAULT_HOME_PAGE_CONFIG.maintenance.message,
+    startsAt: savedStartsAt ? savedStartsAt.toISOString() : null,
+    expectedReturnAt: saved.maintenance?.expectedReturnAt
+      ? new Date(saved.maintenance.expectedReturnAt).toISOString()
+      : null,
+  };
+
+  return {
+    maintenance,
+    phase: getMaintenancePhase(maintenance),
+  };
 }

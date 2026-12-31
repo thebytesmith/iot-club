@@ -16,12 +16,15 @@ import {
 } from "@iot-club/shared";
 import { AppShell } from "./components/layout/AppShell";
 import { ScrollToTop } from "./components/layout/ScrollToTop";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { LoadingSkeleton } from "./components/ui/Primitives";
 import { ToastProvider } from "./components/ui/Toast";
 import { AuthLayout } from "./features/auth/AuthLayout";
+import { MaintenanceGate } from "./features/portal/MaintenanceGate";
 import { AuthProvider } from "./lib/auth-context";
 import { useAuth } from "./lib/auth-store";
 import { buildLoginRedirectUrl } from "./lib/safe-next";
+import { ThemeProvider } from "./lib/theme-context";
 
 const AuditLogsPage = lazy(() =>
   import("./features/admin/AuditLogsPage").then((m) => ({
@@ -113,6 +116,16 @@ const ClubHomePage = lazy(() =>
 );
 const JoinPage = lazy(() =>
   import("./features/portal/JoinPage").then((m) => ({ default: m.JoinPage })),
+);
+const MaintenancePage = lazy(() =>
+  import("./features/portal/MaintenancePage").then((m) => ({
+    default: m.MaintenancePage,
+  })),
+);
+const NotFoundPage = lazy(() =>
+  import("./features/portal/NotFoundPage").then((m) => ({
+    default: m.NotFoundPage,
+  })),
 );
 const PublicEventDetailPage = lazy(() =>
   import("./features/portal/PublicEventDetailPage").then((m) => ({
@@ -240,10 +253,13 @@ function AppShellLayout() {
 function AppRoutes() {
   return (
     <Suspense fallback={<LoadingSkeleton rows={4} />}>
+      <MaintenanceGate>
       <Routes>
       {/* Public Pixel-Art / Neo-Brutalist Portal */}
       <Route path="/" element={<ClubHomePage enableSplash />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
+      <Route path="/maintenance" element={<MaintenancePage />} />
+      <Route path="/maintenance-preview" element={<MaintenancePage />} />
       <Route path="/about" element={<ClubHomePage initialSection="about" />} />
       <Route
         path="/people"
@@ -416,25 +432,30 @@ function AppRoutes() {
         element={<Navigate to="/dashboard/admin/audit-logs" replace />}
       />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
+      </MaintenanceGate>
     </Suspense>
   );
 }
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ScrollToTop />
-        <ToastProvider>
-          <AuthProvider>
-            <AppRoutes />
-          </AuthProvider>
-        </ToastProvider>
-        <Analytics />
-        <SpeedInsights />
-      </BrowserRouter>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <ToastProvider>
+              <AuthProvider>
+                <AppRoutes />
+              </AuthProvider>
+            </ToastProvider>
+            <Analytics />
+            <SpeedInsights />
+          </BrowserRouter>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }

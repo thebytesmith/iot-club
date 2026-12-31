@@ -22,6 +22,7 @@ import {
   Input,
   Textarea,
 } from "../../components/ui/Primitives";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { AvatarCard } from "./components/AvatarCard";
 import { PasswordChangeCard } from "./components/PasswordChangeCard";
 import { ActiveSessionsCard } from "./components/ActiveSessionsCard";
@@ -92,6 +93,10 @@ export function ProfilePage() {
   const queryClient = useQueryClient();
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<ApiErrorState | null>(null);
+  const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
+  const [revokeSessionTarget, setRevokeSessionTarget] = useState<string | null>(
+    null,
+  );
 
   const canManageAvatar = user !== null && user.role !== "participant";
 
@@ -162,6 +167,7 @@ export function ProfilePage() {
     },
     onSuccess: (updated) => {
       setUser(updated);
+      setConfirmRemoveAvatar(false);
       setProfileNotice("Avatar removed.");
       setProfileError(null);
     },
@@ -177,6 +183,7 @@ export function ProfilePage() {
       });
     },
     onSuccess: () => {
+      setRevokeSessionTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["sessions", "me"] });
     },
   });
@@ -253,7 +260,7 @@ export function ProfilePage() {
               avatarMutation.mutate(file);
             }}
             onRemove={() => {
-              removeAvatarMutation.mutate();
+              setConfirmRemoveAvatar(true);
             }}
           />
 
@@ -321,7 +328,39 @@ export function ProfilePage() {
           void sessionsQuery.refetch();
         }}
         onRevoke={(sessionId) => {
-          revokeSessionMutation.mutate(sessionId);
+          setRevokeSessionTarget(sessionId);
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmRemoveAvatar}
+        title="Remove profile photo?"
+        description="Your current profile photo will be permanently deleted."
+        confirmLabel="Remove Photo"
+        loadingLabel="Removing..."
+        loading={removeAvatarMutation.isPending}
+        onCancel={() => {
+          setConfirmRemoveAvatar(false);
+        }}
+        onConfirm={() => {
+          removeAvatarMutation.mutate();
+        }}
+      />
+
+      <ConfirmDialog
+        open={revokeSessionTarget !== null}
+        title="Revoke active session?"
+        description="That device will be signed out immediately and will need to sign in again."
+        confirmLabel="Revoke Session"
+        loadingLabel="Revoking..."
+        loading={revokeSessionMutation.isPending}
+        onCancel={() => {
+          setRevokeSessionTarget(null);
+        }}
+        onConfirm={() => {
+          if (revokeSessionTarget) {
+            revokeSessionMutation.mutate(revokeSessionTarget);
+          }
         }}
       />
     </div>

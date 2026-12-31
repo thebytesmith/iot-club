@@ -55,9 +55,14 @@
 
   html:has(.portal-page, .portal-public),
   html:has(.portal-page, .portal-public) body {
-    color-scheme: dark;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+  }
+
+  .ui-soft-brutal input::placeholder,
+  .ui-soft-brutal textarea::placeholder {
+    color: var(--text-placeholder);
+    opacity: 1;
   }
 
   :focus-visible {

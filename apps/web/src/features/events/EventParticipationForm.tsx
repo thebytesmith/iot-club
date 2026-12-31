@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  hasSpecificEligibility,
   participateInEventSchema,
   type EventDto,
   type EventRegistrationDto,
@@ -18,9 +19,12 @@ import { scrollToFirstFormError } from "../../lib/form-errors";
 import { compressImageFile } from "../../lib/image-compress";
 import { validateClientImageFile } from "../../components/media/media-utils";
 import { OfflineBanner } from "../../components/ui/OfflineBanner";
+import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
+import { MembersOnlyNotice } from "../../components/ui/MembersOnlyNotice";
 import {
   Button,
   Modal,
+  ModalCancelButton,
   StatusBadge,
 } from "../../components/ui/Primitives";
 import { useToast } from "../../components/ui/toast-context";
@@ -73,6 +77,12 @@ export function EventParticipationModal({
   >({});
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({});
   const [portalConfirmCloseOpen, setPortalConfirmCloseOpen] = useState(false);
+  const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
+
+  const needsEligibilityConfirm = event ? hasSpecificEligibility(event) : false;
+  const isMembersOnlyBlocked = Boolean(
+    event && event.eligibility === "members_only" && user?.role !== "member",
+  );
 
   useEffect(() => {
     if (!screenshotFile) {
@@ -120,6 +130,7 @@ export function EventParticipationModal({
         isCompetition,
         screenshotFile,
         customAnswers,
+        eligibilityConfirmed,
         setError: form.setError,
         setScreenshotError,
         setCustomErrors,
@@ -233,6 +244,11 @@ export function EventParticipationModal({
       }}
       onClose={handleClose}
     />
+  ) : isMembersOnlyBlocked ? (
+    <MembersOnlyNotice
+      redirectTo={`/events/${event.slug}`}
+      variant={theme}
+    />
   ) : (
     <form
       onSubmit={form.handleSubmit(
@@ -280,26 +296,11 @@ export function EventParticipationModal({
         </span>
       </div>
 
-      {event.requiresPayment ? (
-        <EventParticipationPaymentFields
-          event={event}
-          form={form}
-          screenshotInputId={screenshotInputId}
-          screenshotFile={screenshotFile}
-          screenshotPreview={screenshotPreview}
-          screenshotError={screenshotError}
-          onScreenshotSelect={handleScreenshotSelect}
-          onClearScreenshot={() => {
-            setScreenshotFile(null);
-            setScreenshotError(null);
-          }}
-        />
-      ) : null}
-
       <EventParticipationDetailFields
         user={user}
         isCompetition={isCompetition}
         participationMode={participationMode}
+        allowedDepartments={event.allowedDepartments}
         form={form}
       />
 
@@ -318,6 +319,32 @@ export function EventParticipationModal({
           });
         }}
       />
+
+      {needsEligibilityConfirm ? (
+        <EligibilityConfirmBox
+          item={event}
+          checked={eligibilityConfirmed}
+          onChange={setEligibilityConfirmed}
+          disabled={participateMutation.isPending}
+        />
+      ) : null}
+
+      {event.requiresPayment ? (
+        <EventParticipationPaymentFields
+          event={event}
+          form={form}
+          screenshotInputId={screenshotInputId}
+          screenshotFile={screenshotFile}
+          screenshotPreview={screenshotPreview}
+          screenshotError={screenshotError}
+          onScreenshotSelect={handleScreenshotSelect}
+          onClearScreenshot={() => {
+            setScreenshotFile(null);
+            setScreenshotError(null);
+          }}
+          locked={needsEligibilityConfirm && !eligibilityConfirmed}
+        />
+      ) : null}
 
       {!user ? (
         <p className="text-xs text-ink-secondary">
@@ -339,7 +366,7 @@ export function EventParticipationModal({
             <button
               type="button"
               className="brutal-btn brutal-btn--secondary"
-              onClick={handleClose}
+              onClick={requestPortalClose}
             >
               Cancel
             </button>
@@ -348,6 +375,7 @@ export function EventParticipationModal({
               className="brutal-btn"
               disabled={
                 participateMutation.isPending ||
+                (needsEligibilityConfirm && !eligibilityConfirmed) ||
                 (event.requiresPayment && !nonRefundableAccepted)
               }
             >
@@ -362,13 +390,12 @@ export function EventParticipationModal({
           </>
         ) : (
           <>
-            <Button variant="secondary" onClick={handleClose}>
-              Cancel
-            </Button>
+            <ModalCancelButton fallbackClose={handleClose} />
             <Button
               type="submit"
               disabled={
                 participateMutation.isPending ||
+                (needsEligibilityConfirm && !eligibilityConfirmed) ||
                 (event.requiresPayment && !nonRefundableAccepted)
               }
               loading={participateMutation.isPending}

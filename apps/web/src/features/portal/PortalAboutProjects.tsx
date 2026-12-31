@@ -10,6 +10,7 @@ import eventCardFrame from "../../assets/portal/event_card_frame.webp";
 import floatingChip from "../../assets/portal/floating_microcontroller.webp";
 import tornPageImg from "../../assets/portal/torn_page.webp";
 import { getProjectCoverImage } from "../../components/media/media-utils";
+import { InteractiveGridGlow } from "../../components/InteractiveGridGlow";
 import { useAuth } from "../../lib/auth-store";
 
 function formatProjectIndex(index: number): string {
@@ -67,6 +68,7 @@ export function PortalAboutProjects({
       className="portal-about"
       aria-labelledby="about-heading"
     >
+      <InteractiveGridGlow />
       <div className="portal-about__inner">
         <div className="portal-about__community">
           <div className="portal-about__text">

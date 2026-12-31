@@ -19,39 +19,16 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../lib/auth-store";
 import { formatNavbarDisplayName } from "../../lib/format-name";
+import { useTheme } from "../../lib/theme-context";
 import { StatusBadge } from "../ui/Primitives";
 import { getInitials, getVisibleSidebarSections } from "./app-nav-config";
-
-type DashboardTheme = "dark" | "light";
-const DASHBOARD_THEME_KEY = "iot-club-dash-theme";
-
-function readInitialTheme(): DashboardTheme {
-  try {
-    const saved = window.localStorage.getItem(DASHBOARD_THEME_KEY);
-    return saved === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<DashboardTheme>(readInitialTheme);
-
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next: DashboardTheme = prev === "dark" ? "light" : "dark";
-      try {
-        window.localStorage.setItem(DASHBOARD_THEME_KEY, next);
-      } catch {
-        // Ignore restricted storage
-      }
-      return next;
-    });
-  };
+  const { theme, toggleTheme } = useTheme();
 
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -164,7 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       data-theme={theme}
-      className="dashboard-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
+      className="ui-soft-brutal dashboard-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
     >
       <header className="dashboard-theme__header sticky top-0 z-30">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
@@ -191,27 +168,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={
-                theme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              title={
-                theme === "dark"
-                  ? "Switch to light mode"
-                  : "Switch to dark mode"
-              }
-              className="dash-btn dash-btn--secondary inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center sm:min-h-9 sm:min-w-9"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
             {user ? (
               <div ref={userMenuRef} className="relative">
                 <button
@@ -255,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     role="menu"
                     aria-label="Account menu"
                     onKeyDown={handleMenuKeyDown}
-                    className="absolute right-0 z-50 mt-2 w-56 rounded-md border border-line-strong bg-surface py-1 shadow-lg"
+                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md border border-line-strong bg-surface py-1 shadow-lg"
                   >
                     <Link
                       ref={(el) => {
@@ -274,13 +230,42 @@ export function AppShell({ children }: { children: ReactNode }) {
                       />
                       <span>Profile &amp; Sessions</span>
                     </Link>
+                    <button
+                      ref={(el) => {
+                        menuItemRefs.current[1] = el;
+                      }}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        toggleTheme();
+                      }}
+                      className="flex min-h-11 w-full items-center justify-between gap-2.5 px-3 py-2 text-left text-sm font-medium text-ink-primary hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {theme === "dark" ? (
+                          <Sun
+                            className="h-4 w-4 shrink-0 text-ink-secondary"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Moon
+                            className="h-4 w-4 shrink-0 text-ink-secondary"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>Theme</span>
+                      </span>
+                      <span className="font-mono text-xs uppercase text-ink-secondary">
+                        {theme === "dark" ? "Dark" : "Light"}
+                      </span>
+                    </button>
                     <div
                       role="separator"
                       className="my-1 border-t border-line"
                     />
                     <button
                       ref={(el) => {
-                        menuItemRefs.current[1] = el;
+                        menuItemRefs.current[2] = el;
                       }}
                       type="button"
                       role="menuitem"

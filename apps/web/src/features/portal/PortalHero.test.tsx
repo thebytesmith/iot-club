@@ -397,7 +397,7 @@ describe("PortalHero Slideshow", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Registration closes:/)).toBeInTheDocument();
+    expect(screen.getByText(/Registration closes/)).toBeInTheDocument();
     expect(screen.getAllByText(/2d 2h left/).length).toBeGreaterThanOrEqual(1);
 
     rerender(
