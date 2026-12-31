@@ -40,10 +40,10 @@ const authRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-function createStrictAuthRateLimiter() {
+function createStrictAuthRateLimiter(limit = 20) {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 150,
+    limit,
     standardHeaders: true,
     legacyHeaders: false,
   });
@@ -100,7 +100,7 @@ authRouter.post(
 
 authRouter.post(
   "/login",
-  createStrictAuthRateLimiter(),
+  createStrictAuthRateLimiter(150),
   validateRequest({ body: loginSchema }),
   asyncHandler(async (req, res) => {
     const body = req.body as ReturnType<typeof loginSchema.parse>;
