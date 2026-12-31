@@ -1,7 +1,9 @@
 import mongoose, { type ClientSession } from "mongoose";
 import {
+  formatDepartmentRestrictionError,
   hasSpecificEligibility,
-  isDepartmentAllowed,
+  isEnrollmentRequired,
+  resolveAllowedDepartment,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type HackathonLeaderInput,
@@ -267,18 +269,22 @@ async function buildAndValidateUnifiedRoster(params: {
     existingCheckedInByEmail,
   } = params;
 
-  const isCollege = (hackathon.eligibility ?? "open") === "college";
+  const isCollege = isEnrollmentRequired(hackathon.eligibility);
+  let resolvedLeaderBranch = leaderDetails.branch;
   if (hackathon.allowedDepartments.length > 0) {
-    const allDepartmentsOk =
-      isDepartmentAllowed(leaderDetails.branch, hackathon.allowedDepartments) &&
-      rawTeammates.every((item) =>
-        isDepartmentAllowed(item.branch, hackathon.allowedDepartments),
-      );
-    if (!allDepartmentsOk) {
+    const normalizedLeaderBranch = resolveAllowedDepartment(
+      leaderDetails.branch,
+      hackathon.allowedDepartments,
+    );
+    if (!normalizedLeaderBranch) {
       throw badRequest(
-        "This event is only open to students from the listed departments.",
+        formatDepartmentRestrictionError(
+          hackathon.allowedDepartments,
+          "Team Leader",
+        ),
       );
     }
+    resolvedLeaderBranch = normalizedLeaderBranch;
   }
   const totalMembers = 1 + rawTeammates.length;
   if (totalMembers > hackathon.maxTeamSize) {
@@ -306,7 +312,7 @@ async function buildAndValidateUnifiedRoster(params: {
     email: leaderEmail,
     phone: leaderDetails.phone,
     ...(leaderDetails.college ? { college: leaderDetails.college } : {}),
-    ...(leaderDetails.branch ? { branch: leaderDetails.branch } : {}),
+    ...(resolvedLeaderBranch ? { branch: resolvedLeaderBranch } : {}),
     ...(leaderDetails.year != null ? { year: leaderDetails.year } : {}),
     checkedIn: leaderPrevCheckIn?.checkedIn ?? false,
     ...(leaderPrevCheckIn?.checkedInAt
@@ -315,7 +321,23 @@ async function buildAndValidateUnifiedRoster(params: {
   };
 
   const teammateEntries: NormalizedRosterEntry[] = [];
-  for (const item of rawTeammates) {
+  for (const [idx, item] of rawTeammates.entries()) {
+    let resolvedTeammateBranch = item.branch?.trim();
+    if (hackathon.allowedDepartments.length > 0) {
+      const normalizedBranch = resolveAllowedDepartment(
+        item.branch,
+        hackathon.allowedDepartments,
+      );
+      if (!normalizedBranch) {
+        throw badRequest(
+          formatDepartmentRestrictionError(
+            hackathon.allowedDepartments,
+            `Teammate #${idx + 1}`,
+          ),
+        );
+      }
+      resolvedTeammateBranch = normalizedBranch;
+    }
     const email = item.email.trim().toLowerCase();
     const enrollmentNumber = item.enrollmentNumber?.trim().toUpperCase();
     if (isCollege && !enrollmentNumber) {
@@ -354,7 +376,7 @@ async function buildAndValidateUnifiedRoster(params: {
       email,
       phone: item.phone,
       ...(item.college?.trim() ? { college: item.college.trim() } : {}),
-      ...(item.branch?.trim() ? { branch: item.branch.trim() } : {}),
+      ...(resolvedTeammateBranch ? { branch: resolvedTeammateBranch } : {}),
       ...(item.year != null ? { year: item.year } : {}),
       checkedIn: prevCheckIn?.checkedIn ?? false,
       ...(prevCheckIn?.checkedInAt
@@ -527,7 +549,7 @@ export async function createHackathonTeam(
       session,
       leaderUser,
       leaderInput: input.leader,
-      requireEnrollment: (hackathon.eligibility ?? "open") === "college",
+      requireEnrollment: isEnrollmentRequired(hackathon.eligibility),
     });
 
     const { roster, memberEmails, memberEnrollmentNumbers, memberCount } =
@@ -667,7 +689,7 @@ export async function updateHackathonTeam(
             session,
             leaderUser,
             leaderInput: input.leader,
-            requireEnrollment: (hackathon.eligibility ?? "open") === "college",
+            requireEnrollment: isEnrollmentRequired(hackathon.eligibility),
           })
         : {
             email: leaderUser.email.trim().toLowerCase(),
@@ -770,15 +792,21 @@ export async function finalizeTeamRegistration(
   if (hackathon.eligibility === "members_only" && actorRole !== "member") {
     throw forbidden("Only IoT Club members can register for this event.");
   }
-  if (
-    hackathon.allowedDepartments.length > 0 &&
-    !team.roster.every((member) =>
-      isDepartmentAllowed(member.branch, hackathon.allowedDepartments),
-    )
-  ) {
-    throw badRequest(
-      "This event is only open to students from the listed departments.",
-    );
+  if (hackathon.allowedDepartments.length > 0) {
+    let teammateIndex = 0;
+    for (const member of team.roster) {
+      const label =
+        member.role === "leader"
+          ? "Team Leader"
+          : `Teammate #${++teammateIndex}`;
+      if (
+        !resolveAllowedDepartment(member.branch, hackathon.allowedDepartments)
+      ) {
+        throw badRequest(
+          formatDepartmentRestrictionError(hackathon.allowedDepartments, label),
+        );
+      }
+    }
   }
   if (
     hasSpecificEligibility(hackathon) &&

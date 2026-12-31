@@ -1,7 +1,8 @@
 import mongoose, { type ClientSession } from "mongoose";
 import {
+  formatDepartmentRestrictionError,
   hasSpecificEligibility,
-  isDepartmentAllowed,
+  resolveAllowedDepartment,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type EventParticipationDetailsDto,
@@ -155,9 +156,13 @@ export async function createEventRegistrationInTx(
         .lean();
       departmentToCheck = userDoc?.department?.trim();
     }
-    if (!isDepartmentAllowed(departmentToCheck, event.allowedDepartments)) {
+    const resolvedDepartment = resolveAllowedDepartment(
+      departmentToCheck,
+      event.allowedDepartments,
+    );
+    if (!resolvedDepartment) {
       throw badRequest(
-        "This event is only open to students from the listed departments.",
+        formatDepartmentRestrictionError(event.allowedDepartments),
       );
     }
   }

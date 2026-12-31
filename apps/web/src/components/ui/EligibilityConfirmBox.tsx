@@ -12,6 +12,26 @@ function getEligibilityConfirmCopy(
 	return "I confirm everyone registering is eligible to join.";
 }
 
+export function EligibilityBanner({
+	item,
+}: {
+	item: EligibilityDisplayItem;
+}) {
+	const label = getEligibilityDisplayLabel(item);
+	const note = item.eligibilityNote?.trim();
+
+	return (
+		<div className="space-y-1.5 rounded-md border border-line bg-subtle p-3 text-xs text-ink-primary">
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="brutal-pill brutal-pill--yellow">{label}</span>
+			</div>
+			{note ? (
+				<p className="whitespace-pre-line text-ink-secondary">{note}</p>
+			) : null}
+		</div>
+	);
+}
+
 export function EligibilityConfirmBox({
 	item,
 	checked,

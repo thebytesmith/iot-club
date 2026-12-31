@@ -69,6 +69,7 @@ export function HackathonDetailPage() {
   const [rosterRows, setRosterRows] = useState<RosterFormRow[]>([]);
   const [utrNumber, setUtrNumber] = useState("");
   const [nonRefundableAccepted, setNonRefundableAccepted] = useState(false);
+  const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [compressingScreenshot, setCompressingScreenshot] = useState(false);
   const [resubmitUtr, setResubmitUtr] = useState("");
@@ -220,6 +221,9 @@ export function HackathonDetailPage() {
     setUtrNumber,
     nonRefundableAccepted,
     setNonRefundableAccepted,
+    eligibilityConfirmed,
+    setEligibilityConfirmed,
+    allowedDepartments: detailQuery.data?.hackathon.allowedDepartments,
     screenshotFile,
     setScreenshotFile,
     resubmitUtr,
@@ -430,6 +434,11 @@ export function HackathonDetailPage() {
           minTeamSize={hackathon.minTeamSize}
           maxTeamSize={hackathon.maxTeamSize}
           eligibility={hackathon.eligibility}
+          eligibilityLabel={hackathon.eligibilityLabel}
+          eligibilityNote={hackathon.eligibilityNote}
+          allowedDepartments={hackathon.allowedDepartments}
+          eligibilityConfirmed={eligibilityConfirmed}
+          setEligibilityConfirmed={setEligibilityConfirmed}
           tracks={hackathon.tracks ?? []}
           requiresPayment={hackathon.requiresPayment}
           feeAmount={hackathon.feeAmount}

@@ -51,11 +51,21 @@ export function HackTheThingsDetails({
                   <span>
                     <strong className="htt-card__title">Team Size:</strong>{" "}
                     {hackathon.minTeamSize}&ndash;{hackathon.maxTeamSize}{" "}
-                    members per team ({getEligibilityDisplayLabel(hackathon)}
-                    {hackathon.eligibilityNote
-                      ? ` — ${hackathon.eligibilityNote}`
+                    members per team.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2
+                    className="htt-card__title mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="htt-card__title">Eligibility:</strong>{" "}
+                    {getEligibilityDisplayLabel(hackathon)}
+                    {hackathon.eligibilityNote?.trim()
+                      ? ` — ${hackathon.eligibilityNote.trim().replace(/\.+$/, "")}`
                       : ""}
-                    ).
+                    .
                   </span>
                 </li>
                 {hackathon.submissionRequirements ? (

@@ -75,7 +75,7 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
       .send({ status: "registration_open" });
     expect(publishRes.status).toBe(200);
 
-    // Reject non-matching department
+    // Reject non-matching department on leader with actionable error
     const badDeptRes = await request(ctx.app)
       .post(`/api/v1/hackathons/${hackathon.id}/teams`)
       .set("Authorization", `Bearer ${leader.accessToken}`)
@@ -91,8 +91,41 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
         roster: [],
       });
     expect(badDeptRes.status).toBe(400);
+    expect((badDeptRes.body as { error: { message: string } }).error.message).toContain(
+      "School of Instrumentation (SOI)",
+    );
+    expect((badDeptRes.body as { error: { message: string } }).error.message).toContain(
+      "Team Leader",
+    );
 
-    // Create team with matching department (case-insensitive)
+    // Reject non-matching department on Teammate #1 with actionable error
+    const badTeammateRes = await request(ctx.app)
+      .post(`/api/v1/hackathons/${hackathon.id}/teams`)
+      .set("Authorization", `Bearer ${leader.accessToken}`)
+      .send({
+        name: "Bad Teammate Team",
+        track: "IoT",
+        needsPowerSocket: false,
+        leader: {
+          fullName: "SOI Leader",
+          phone: "9876543210",
+          branch: "School of Instrumentation (SOI)",
+        },
+        roster: [
+          {
+            fullName: "Teammate One",
+            email: "t1@iotclub.test",
+            phone: "9876543211",
+            branch: "Mechanical",
+          },
+        ],
+      });
+    expect(badTeammateRes.status).toBe(400);
+    expect(
+      (badTeammateRes.body as { error: { message: string } }).error.message,
+    ).toContain("Teammate #1");
+
+    // Create 3-member team with case-insensitive + omitted branch (auto-applied)
     const goodTeamRes = await request(ctx.app)
       .post(`/api/v1/hackathons/${hackathon.id}/teams`)
       .set("Authorization", `Bearer ${leader.accessToken}`)
@@ -105,10 +138,32 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
           phone: "9876543210",
           branch: "school of instrumentation (soi)",
         },
-        roster: [],
+        roster: [
+          {
+            fullName: "Teammate One",
+            email: "mate1@iotclub.test",
+            phone: "9876543211",
+          },
+          {
+            fullName: "Teammate Two",
+            email: "mate2@iotclub.test",
+            phone: "9876543212",
+            branch: "SCHOOL OF INSTRUMENTATION (SOI)",
+          },
+        ],
       });
     expect(goodTeamRes.status).toBe(201);
-    const teamId = (goodTeamRes.body as { data: { id: string } }).data.id;
+    const createdTeam = (
+      goodTeamRes.body as {
+        data: { id: string; roster: Array<{ branch?: string }> };
+      }
+    ).data;
+    expect(
+      createdTeam.roster.every(
+        (m) => m.branch === "School of Instrumentation (SOI)",
+      ),
+    ).toBe(true);
+    const teamId = createdTeam.id;
 
     // Reject missing eligibilityConfirmed
     const missingConfirmRes = await request(ctx.app)

@@ -91,9 +91,17 @@ export function EligibilityFields({
 			/>
 
 			<Input
-				label="Allowed Departments (Optional)"
+				label={
+					eligibility === "department_only"
+						? "Allowed Departments *"
+						: "Allowed Departments (Optional)"
+				}
 				placeholder="e.g. School of Instrumentation (SOI)"
-				hint="Leave blank for any department. Add 1 to auto-fill and lock the field, or multiple for a dropdown."
+				hint={
+					eligibility === "department_only"
+						? "Enter 1 department to auto-fill and lock the field, or separate multiple departments with commas for a dropdown. Avoid commas inside a single department name."
+						: "Leave blank for any department. Enter 1 to auto-fill and lock, or separate multiple departments with commas for a dropdown (avoid commas inside a single name)."
+				}
 				error={errors?.allowedDepartments}
 				value={allowedDepartmentsText}
 				onChange={(e) => {

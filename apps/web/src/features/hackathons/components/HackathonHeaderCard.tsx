@@ -131,6 +131,14 @@ export function HackathonHeaderCard({
           <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
             {hackathon.description}
           </p>
+          {hackathon.eligibilityNote?.trim() ? (
+            <p className="max-w-3xl whitespace-pre-line rounded-md border border-line bg-subtle px-3 py-2 text-xs text-ink-secondary">
+              <span className="font-semibold text-ink-primary">
+                Eligibility Note:{" "}
+              </span>
+              {hackathon.eligibilityNote.trim()}
+            </p>
+          ) : null}
         </div>
 
         <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
