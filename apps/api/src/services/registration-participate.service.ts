@@ -1,6 +1,7 @@
 import {
+  formatDepartmentRestrictionError,
   hasSpecificEligibility,
-  isDepartmentAllowed,
+  resolveAllowedDepartment,
   type EventRegistrationDto,
   type ParticipationMode,
   type UserRole,
@@ -135,13 +136,20 @@ export async function participateInEvent(
   if (eventDoc.eligibility === "members_only") {
     throw forbidden("Only IoT Club members can register for this event.");
   }
-  if (
-    eventDoc.allowedDepartments.length > 0 &&
-    !isDepartmentAllowed(details?.organization, eventDoc.allowedDepartments)
-  ) {
-    throw badRequest(
-      "This event is only open to students from the listed departments.",
+  let normalizedDetails = details;
+  if (eventDoc.allowedDepartments.length > 0) {
+    const resolvedDepartment = resolveAllowedDepartment(
+      details?.organization,
+      eventDoc.allowedDepartments,
     );
+    if (!resolvedDepartment) {
+      throw badRequest(
+        formatDepartmentRestrictionError(eventDoc.allowedDepartments),
+      );
+    }
+    normalizedDetails = details
+      ? { ...details, organization: resolvedDepartment }
+      : { organization: resolvedDepartment };
   }
   if (hasSpecificEligibility(eventDoc) && input.eligibilityConfirmed !== true) {
     throw badRequest("Please tick the confirmation box before registering.");
@@ -173,8 +181,8 @@ export async function participateInEvent(
             fullName,
             email,
             passwordHash,
-            ...(details?.organization
-              ? { department: details.organization }
+            ...(normalizedDetails?.organization
+              ? { department: normalizedDetails.organization }
               : {}),
             role: "participant",
             status: "active",
@@ -193,11 +201,15 @@ export async function participateInEvent(
         participantUser._id.toString(),
         eventId,
         meta,
-        details,
+        normalizedDetails,
         input.utrNumber,
         input.nonRefundableAccepted,
         input.customAnswers,
         uploadedScreenshot,
+        {
+          actorRole: "participant",
+          eligibilityConfirmed: input.eligibilityConfirmed,
+        },
       );
 
       const authBundle =

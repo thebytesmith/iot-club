@@ -181,11 +181,13 @@ export function EventParticipationPaymentFields({
 }
 
 function DepartmentOrganizationField({
+	eligibility = "open",
 	allowedDepartments = [],
 	form,
 	label,
 	placeholder,
 }: {
+	eligibility?: string | undefined;
 	allowedDepartments?: string[] | undefined;
 	form: UseFormReturn<ParticipateFormValues>;
 	label: string;
@@ -194,17 +196,22 @@ function DepartmentOrganizationField({
 	if (allowedDepartments.length === 1) {
 		return (
 			<Input
-				label={`${label} *`}
+				label={eligibility === "department_only" ? "Department *" : `${label} *`}
 				value={allowedDepartments[0]}
+				readOnly
 				disabled
-				hint={`Open to ${allowedDepartments[0]} students`}
+				hint={
+					eligibility === "department_only"
+						? "Auto-filled for this department-only event"
+						: `Open to ${allowedDepartments[0]} students`
+				}
 			/>
 		);
 	}
 	if (allowedDepartments.length > 1) {
 		return (
 			<Select
-				label={`${label} *`}
+				label={eligibility === "department_only" ? "Department *" : `${label} *`}
 				error={form.formState.errors.organization?.message}
 				{...form.register("organization")}
 			>
@@ -231,12 +238,14 @@ export function EventParticipationDetailFields({
 	user,
 	isCompetition,
 	participationMode,
+	eligibility = "open",
 	allowedDepartments = [],
 	form,
 }: {
 	user: UserPublicDto | null;
 	isCompetition: boolean;
 	participationMode: string | undefined;
+	eligibility?: string | undefined;
 	allowedDepartments?: string[] | undefined;
 	form: UseFormReturn<ParticipateFormValues>;
 }) {
@@ -280,6 +289,7 @@ export function EventParticipationDetailFields({
 							{...form.register("phone")}
 						/>
 						<DepartmentOrganizationField
+							eligibility={eligibility}
 							allowedDepartments={allowedDepartments}
 							form={form}
 							label="College / Department"
@@ -288,7 +298,11 @@ export function EventParticipationDetailFields({
 					</div>
 
 					<Input
-						label="Enrollment No. (Optional for external visitors)"
+						label={
+							eligibility === "open"
+								? "Enrollment No. (Optional for external visitors)"
+								: "Enrollment Number (optional)"
+						}
 						placeholder="DE2502030"
 						error={form.formState.errors.enrollmentNumber?.message}
 						{...form.register("enrollmentNumber")}
@@ -303,6 +317,7 @@ export function EventParticipationDetailFields({
 						{...form.register("phone")}
 					/>
 					<DepartmentOrganizationField
+						eligibility={eligibility}
 						allowedDepartments={allowedDepartments}
 						form={form}
 						label="Department / Team Affiliation"

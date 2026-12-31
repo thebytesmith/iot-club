@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,12 +10,19 @@ import {
   hasSpecificEligibility,
   type EventDto,
   type HackathonDto,
+  type HackathonProjectType,
   type UserPublicDto,
 } from "@iot-club/shared";
 import { AuthContext, type AuthState } from "../../lib/auth-store";
 import { ToastProvider } from "../../components/ui/Toast";
 import { PublicEventDetailPage } from "./PublicEventDetailPage";
 import { HackathonRegistrationForm } from "./HackathonRegistrationForm";
+import { HackathonTeamsPanel } from "../hackathons/components/HackathonTeamsPanel";
+import {
+  buildLeaderFormState,
+  type LeaderFormState,
+  type RosterFormRow,
+} from "../hackathons/components/HackathonRosterEditor";
 
 function renderWithProviders(
   ui: ReactNode,
@@ -302,6 +309,182 @@ describe("Modular Eligibility Controls", () => {
 
     expect(
       screen.getByAltText("Hackathon UPI payment QR code"),
+    ).toBeInTheDocument();
+  });
+
+  it("auto-fills & locks Department, hides open-hackathon hints, and enables Create Team on Dashboard HackathonTeamsPanel", async () => {
+    const user = userEvent.setup();
+    const onCreateTeam = vi.fn();
+    const profileUser: UserPublicDto = {
+      id: "65f000000000000000000009",
+      fullName: "Nakul",
+      email: "nakul@example.com",
+      role: "participant",
+      status: "active",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const allowedDepartments = ["School of Instrumentation (SOI)"];
+
+    function Harness() {
+      const [teamName, setTeamName] = useState("");
+      const [teamTrack, setTeamTrack] = useState("");
+      const [projectType, setProjectType] = useState<HackathonProjectType | "">("");
+      const [needsPowerSocket, setNeedsPowerSocket] = useState(false);
+      const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() =>
+        buildLeaderFormState(profileUser, undefined, allowedDepartments),
+      );
+      const [rosterRows, setRosterRows] = useState<RosterFormRow[]>([]);
+
+      return (
+        <HackathonTeamsPanel
+          hackathonStatus="registration_open"
+          minTeamSize={1}
+          maxTeamSize={4}
+          eligibility="department_only"
+          eligibilityLabel="SOI Students Only"
+          eligibilityNote="Open to School of Instrumentation students only."
+          allowedDepartments={allowedDepartments}
+          tracks={["IoT"]}
+          requiresPayment={false}
+          teams={[]}
+          myTeam={undefined}
+          isMyTeamLeader={false}
+          isJudge={false}
+          currentUserId={profileUser.id}
+          profileUser={profileUser}
+          teamName={teamName}
+          setTeamName={setTeamName}
+          teamTrack={teamTrack}
+          setTeamTrack={setTeamTrack}
+          projectType={projectType}
+          setProjectType={setProjectType}
+          needsPowerSocket={needsPowerSocket}
+          setNeedsPowerSocket={setNeedsPowerSocket}
+          leaderForm={leaderForm}
+          setLeaderForm={setLeaderForm}
+          rosterRows={rosterRows}
+          setRosterRows={setRosterRows}
+          utrNumber=""
+          setUtrNumber={() => {}}
+          nonRefundableAccepted={false}
+          setNonRefundableAccepted={() => {}}
+          screenshotFile={null}
+          compressingScreenshot={false}
+          onSelectScreenshot={() => {}}
+          resubmitUtr=""
+          setResubmitUtr={() => {}}
+          resubmitScreenshotFile={null}
+          compressingResubmit={false}
+          onSelectResubmitScreenshot={() => {}}
+          resubmittingPayment={false}
+          onResubmitPayment={() => {}}
+          creatingTeam={false}
+          registeringTeam={false}
+          checkingInMemberId={null}
+          onCreateTeam={onCreateTeam}
+          onRegisterTeam={() => {}}
+          onCheckInMember={() => {}}
+        />
+      );
+    }
+
+    renderWithProviders(<Harness />);
+
+    expect(screen.getByText("SOI Students Only")).toBeInTheDocument();
+    expect(
+      screen.getByText("Open to School of Instrumentation students only."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Optional for open hackathons/i),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Hardware" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Software" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Hybrid" })).toBeInTheDocument();
+
+    const deptInput = screen.getByDisplayValue(
+      "School of Instrumentation (SOI)",
+    );
+    expect(deptInput).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Team Name *"), "SOI Builders");
+    await user.selectOptions(screen.getByLabelText("Track *"), "IoT");
+    await user.type(screen.getByLabelText("10-Digit Mobile *"), "9876543210");
+
+    const createBtn = screen.getByRole("button", { name: "Create Team" });
+    expect(createBtn).toBeEnabled();
+    await user.click(createBtn);
+    expect(onCreateTeam).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a Department dropdown when multiple allowedDepartments are configured", () => {
+    const profileUser: UserPublicDto = {
+      id: "65f000000000000000000009",
+      fullName: "Nakul",
+      email: "nakul@example.com",
+      role: "participant",
+      status: "active",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    renderWithProviders(
+      <HackathonTeamsPanel
+        hackathonStatus="registration_open"
+        minTeamSize={1}
+        maxTeamSize={4}
+        eligibility="department_only"
+        allowedDepartments={["School of Instrumentation (SOI)", "Computer Science"]}
+        tracks={["IoT"]}
+        requiresPayment={false}
+        teams={[]}
+        myTeam={undefined}
+        isMyTeamLeader={false}
+        isJudge={false}
+        currentUserId={profileUser.id}
+        profileUser={profileUser}
+        teamName=""
+        setTeamName={() => {}}
+        teamTrack=""
+        setTeamTrack={() => {}}
+        projectType=""
+        setProjectType={() => {}}
+        needsPowerSocket={false}
+        setNeedsPowerSocket={() => {}}
+        leaderForm={buildLeaderFormState(profileUser)}
+        setLeaderForm={() => {}}
+        rosterRows={[]}
+        setRosterRows={() => {}}
+        utrNumber=""
+        setUtrNumber={() => {}}
+        nonRefundableAccepted={false}
+        setNonRefundableAccepted={() => {}}
+        screenshotFile={null}
+        compressingScreenshot={false}
+        onSelectScreenshot={() => {}}
+        resubmitUtr=""
+        setResubmitUtr={() => {}}
+        resubmitScreenshotFile={null}
+        compressingResubmit={false}
+        onSelectResubmitScreenshot={() => {}}
+        resubmittingPayment={false}
+        onResubmitPayment={() => {}}
+        creatingTeam={false}
+        registeringTeam={false}
+        checkingInMemberId={null}
+        onCreateTeam={() => {}}
+        onRegisterTeam={() => {}}
+        onCheckInMember={() => {}}
+      />,
+    );
+
+    expect(screen.getByLabelText("Department *")).toBeInstanceOf(
+      HTMLSelectElement,
+    );
+    expect(
+      screen.getByRole("option", { name: "School of Instrumentation (SOI)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Computer Science" }),
     ).toBeInTheDocument();
   });
 });

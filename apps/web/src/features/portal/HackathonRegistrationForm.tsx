@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
   hasSpecificEligibility,
+  isEnrollmentRequired,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type HackathonDto,
@@ -12,7 +13,10 @@ import {
 import { apiRequest } from "../../lib/api-client";
 import { useToast } from "../../components/ui/toast-context";
 import { CopyButton } from "../../components/ui/CopyButton";
-import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
+import {
+  EligibilityBanner,
+  EligibilityConfirmBox,
+} from "../../components/ui/EligibilityConfirmBox";
 import { Button, Input } from "../../components/ui/Primitives";
 import {
   HackathonLeaderSection,
@@ -111,10 +115,9 @@ export function HackathonRegistrationForm({
   const [selectedSize, setSelectedSize] = useState(
     Math.min(maxSize, Math.max(minSize, initialRows.length + 1)),
   );
-  const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() => {
-    const base = buildLeaderFormState(profileUser, existingLeader);
-    return lockedDepartment ? { ...base, branch: lockedDepartment } : base;
-  });
+  const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() =>
+    buildLeaderFormState(profileUser, existingLeader, allowedDepartments),
+  );
   const [rosterRows, setRosterRows] = useState<RosterFormRow[]>(initialRows);
   const requestedTrack = searchParams.get("track") ?? "";
   const [selectedTrack, setSelectedTrack] = useState(
@@ -283,10 +286,9 @@ export function HackathonRegistrationForm({
       )
     ) {
       pushErrorToast({
-        message:
-          hackathon.eligibility === "college"
-            ? "Complete all required leader fields including enrollment number and 10-digit phone."
-            : "Complete all required leader fields including 10-digit phone.",
+        message: isEnrollmentRequired(hackathon.eligibility)
+          ? "Complete all required leader fields including enrollment number and 10-digit phone."
+          : "Complete all required leader fields including 10-digit phone.",
       });
       return;
     }
@@ -358,6 +360,7 @@ export function HackathonRegistrationForm({
       className="brutal-card brutal-card--white space-y-6"
       noValidate
     >
+      {needsEligibilityConfirm ? <EligibilityBanner item={hackathon} /> : null}
       <section className="space-y-4">
         <div className="flex items-center gap-2 border-b border-line pb-2">
           <span className="brutal-pill brutal-pill--yellow tabular-nums">01</span>

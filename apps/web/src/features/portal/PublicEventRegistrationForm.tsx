@@ -18,7 +18,10 @@ import { apiRequest, setAccessToken } from "../../lib/api-client";
 import { scrollToFirstFormError } from "../../lib/form-errors";
 import { useAuth } from "../../lib/auth-store";
 import { useToast } from "../../components/ui/toast-context";
-import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
+import {
+	EligibilityBanner,
+	EligibilityConfirmBox,
+} from "../../components/ui/EligibilityConfirmBox";
 import { validateClientImageFile } from "../../components/media/media-utils";
 import { CustomRegistrationFieldsInput } from "../events/components/CustomRegistrationFieldsInput";
 import {
@@ -336,6 +339,7 @@ export function PublicEventRegistrationForm({
 			className="space-y-3"
 			noValidate
 		>
+			{needsEligibilityConfirm ? <EligibilityBanner item={event} /> : null}
 			{!user ? (
 				<>
 					<div className="brutal-field">
@@ -455,7 +459,9 @@ export function PublicEventRegistrationForm({
 							value={allowedDepartments[0]}
 						/>
 						<p className="text-xs text-ink-secondary">
-							Open to {allowedDepartments[0]} students
+							{event.eligibility === "department_only"
+								? "Auto-filled for this department-only event"
+								: `Open to ${allowedDepartments[0]} students`}
 						</p>
 					</>
 				) : allowedDepartments.length > 1 ? (

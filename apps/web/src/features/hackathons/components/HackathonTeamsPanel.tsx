@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import {
+	formatHackathonProjectType,
 	HACKATHON_PROJECT_TYPES,
+	hasSpecificEligibility,
 	UPI_REFERENCE_ERROR,
 	UPI_REFERENCE_REGEX,
 	type HackathonEligibility,
@@ -14,6 +16,10 @@ import {
 } from "@iot-club/shared";
 import { formatDateTime } from "../../../lib/format-date";
 import { CopyButton } from "../../../components/ui/CopyButton";
+import {
+	EligibilityBanner,
+	EligibilityConfirmBox,
+} from "../../../components/ui/EligibilityConfirmBox";
 import {
 	Button,
 	Card,
@@ -44,6 +50,11 @@ export function HackathonTeamsPanel({
 	minTeamSize = 1,
 	maxTeamSize = 4,
 	eligibility = "open",
+	eligibilityLabel,
+	eligibilityNote,
+	allowedDepartments = [],
+	eligibilityConfirmed = false,
+	setEligibilityConfirmed,
 	tracks,
 	requiresPayment,
 	feeAmount,
@@ -99,6 +110,11 @@ export function HackathonTeamsPanel({
 	minTeamSize?: number;
 	maxTeamSize?: number;
 	eligibility?: HackathonEligibility;
+	eligibilityLabel?: string | undefined;
+	eligibilityNote?: string | undefined;
+	allowedDepartments?: string[] | undefined;
+	eligibilityConfirmed?: boolean;
+	setEligibilityConfirmed?: (v: boolean) => void;
 	tracks: string[];
 	requiresPayment: boolean;
 	feeAmount?: number | undefined;
@@ -172,6 +188,16 @@ export function HackathonTeamsPanel({
 	const isPaymentConfirmed = myTeam?.paymentStatus === "confirmed";
 	const isTeamEditLocked = !isRegistrationOpen || isPaymentConfirmed;
 
+	const eligibilityItem = {
+		eligibility,
+		eligibilityLabel,
+		eligibilityNote,
+		allowedDepartments,
+	};
+	const needsEligibilityConfirm = hasSpecificEligibility(eligibilityItem);
+	const lockedDepartment =
+		allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "";
+
 	const [editName, setEditName] = useState(myTeam?.name ?? "");
 	const [editTrack, setEditTrack] = useState(myTeam?.track ?? "");
 	const [editProjectType, setEditProjectType] = useState<
@@ -181,7 +207,7 @@ export function HackathonTeamsPanel({
 		myTeam?.needsPowerSocket ?? false,
 	);
 	const [editLeader, setEditLeader] = useState<LeaderFormState>(() =>
-		buildLeaderFormState(profileUser),
+		buildLeaderFormState(profileUser, undefined, allowedDepartments),
 	);
 	const [editRosterRows, setEditRosterRows] = useState<RosterFormRow[]>([]);
 
@@ -192,7 +218,9 @@ export function HackathonTeamsPanel({
 		setEditProjectType(myTeam.projectType ?? "");
 		setEditNeedsPower(myTeam.needsPowerSocket);
 		const existingLeader = myTeam.roster.find((m) => m.role === "leader");
-		setEditLeader(buildLeaderFormState(profileUser, existingLeader));
+		setEditLeader(
+			buildLeaderFormState(profileUser, existingLeader, allowedDepartments),
+		);
 		setEditRosterRows(
 			myTeam.roster
 				.filter((m) => m.role !== "leader")
@@ -202,11 +230,11 @@ export function HackathonTeamsPanel({
 					email: m.email ?? "",
 					phone: m.phone ?? "",
 					college: m.college ?? "",
-					branch: m.branch ?? "",
+					branch: lockedDepartment || (m.branch ?? ""),
 					year: m.year != null ? String(m.year) : "",
 				})),
 		);
-	}, [myTeam, profileUser]);
+	}, [myTeam, profileUser, allowedDepartments, lockedDepartment]);
 
 	const isUtrValid = UPI_REFERENCE_REGEX.test(utrNumber.trim());
 	const utrError =
@@ -236,9 +264,12 @@ export function HackathonTeamsPanel({
 			!isJudge &&
 			!isAdmin ? (
 				<div className="space-y-3 rounded-md border border-line bg-subtle p-3">
+					{needsEligibilityConfirm ? (
+						<EligibilityBanner item={eligibilityItem} />
+					) : null}
 					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<Input
-							label="Team Name"
+							label="Team Name *"
 							placeholder="Team name"
 							value={teamName}
 							onChange={(e) => {
@@ -247,7 +278,7 @@ export function HackathonTeamsPanel({
 						/>
 						{tracks.length > 0 ? (
 							<Select
-								label="Track"
+								label="Track *"
 								value={teamTrack}
 								onChange={(e) => {
 									setTeamTrack(e.target.value);
@@ -262,7 +293,7 @@ export function HackathonTeamsPanel({
 							</Select>
 						) : (
 							<Input
-								label="Track"
+								label="Track *"
 								placeholder="e.g. Embedded / IoT"
 								value={teamTrack}
 								onChange={(e) => {
@@ -280,7 +311,7 @@ export function HackathonTeamsPanel({
 							<option value="">Select type...</option>
 							{HACKATHON_PROJECT_TYPES.map((pt) => (
 								<option key={pt} value={pt}>
-									{pt}
+									{formatHackathonProjectType(pt)}
 								</option>
 							))}
 						</Select>
@@ -301,6 +332,7 @@ export function HackathonTeamsPanel({
 						onChange={setLeaderForm}
 						profileUser={profileUser}
 						eligibility={eligibility}
+						allowedDepartments={allowedDepartments}
 					/>
 					<HackathonRosterEditor
 						rows={rosterRows}
@@ -308,14 +340,15 @@ export function HackathonTeamsPanel({
 						minTeamSize={minTeamSize}
 						maxTeamSize={maxTeamSize}
 						eligibility={eligibility}
+						allowedDepartments={allowedDepartments}
 					/>
 					<Button
 						size="sm"
 						disabled={
 							teamName.trim().length < 2 ||
 							!teamTrack.trim() ||
-							!isLeaderFormValid(leaderForm, eligibility) ||
-							!isRosterRowsValid(rosterRows, eligibility)
+							!isLeaderFormValid(leaderForm, eligibility, allowedDepartments) ||
+							!isRosterRowsValid(rosterRows, eligibility, allowedDepartments)
 						}
 						loading={creatingTeam}
 						onClick={onCreateTeam}
@@ -338,13 +371,16 @@ export function HackathonTeamsPanel({
 
 			{myTeam && isMyTeamLeader && !isTeamEditLocked ? (
 				<div className="space-y-4 rounded-md border border-line bg-subtle p-4">
+					{needsEligibilityConfirm ? (
+						<EligibilityBanner item={eligibilityItem} />
+					) : null}
 					<div className="space-y-3">
 						<p className="text-sm font-semibold text-ink-primary">
 							Edit Team Details &amp; Roster
 						</p>
 						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 							<Input
-								label="Team Name"
+								label="Team Name *"
 								value={editName}
 								onChange={(e) => {
 									setEditName(e.target.value);
@@ -352,7 +388,7 @@ export function HackathonTeamsPanel({
 							/>
 							{tracks.length > 0 ? (
 								<Select
-									label="Track"
+									label="Track *"
 									value={editTrack}
 									onChange={(e) => {
 										setEditTrack(e.target.value);
@@ -367,7 +403,7 @@ export function HackathonTeamsPanel({
 								</Select>
 							) : (
 								<Input
-									label="Track"
+									label="Track *"
 									value={editTrack}
 									onChange={(e) => {
 										setEditTrack(e.target.value);
@@ -386,7 +422,7 @@ export function HackathonTeamsPanel({
 								<option value="">Select type...</option>
 								{HACKATHON_PROJECT_TYPES.map((pt) => (
 									<option key={pt} value={pt}>
-										{pt}
+										{formatHackathonProjectType(pt)}
 									</option>
 								))}
 							</Select>
@@ -407,6 +443,7 @@ export function HackathonTeamsPanel({
 							onChange={setEditLeader}
 							profileUser={profileUser}
 							eligibility={eligibility}
+							allowedDepartments={allowedDepartments}
 						/>
 						<HackathonRosterEditor
 							rows={editRosterRows}
@@ -414,6 +451,7 @@ export function HackathonTeamsPanel({
 							minTeamSize={minTeamSize}
 							maxTeamSize={maxTeamSize}
 							eligibility={eligibility}
+							allowedDepartments={allowedDepartments}
 						/>
 						{onUpdateTeam ? (
 							<Button
@@ -422,8 +460,16 @@ export function HackathonTeamsPanel({
 								disabled={
 									editName.trim().length < 2 ||
 									!editTrack.trim() ||
-									!isLeaderFormValid(editLeader, eligibility) ||
-									!isRosterRowsValid(editRosterRows, eligibility)
+									!isLeaderFormValid(
+										editLeader,
+										eligibility,
+										allowedDepartments,
+									) ||
+									!isRosterRowsValid(
+										editRosterRows,
+										eligibility,
+										allowedDepartments,
+									)
 								}
 								loading={updatingTeam}
 								onClick={() => {
@@ -450,6 +496,14 @@ export function HackathonTeamsPanel({
 			myTeam.status === "forming" &&
 			isRegistrationOpen ? (
 				<div className="space-y-4 rounded-md border border-line bg-subtle p-4">
+					{needsEligibilityConfirm && setEligibilityConfirmed ? (
+						<EligibilityConfirmBox
+							item={eligibilityItem}
+							checked={eligibilityConfirmed}
+							onChange={setEligibilityConfirmed}
+							disabled={registeringTeam}
+						/>
+					) : null}
 					{requiresPayment ? (
 						<div className="space-y-4 rounded-md border border-line bg-surface p-4">
 							<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -534,6 +588,7 @@ export function HackathonTeamsPanel({
 						disabled={
 							registeringTeam ||
 							compressingScreenshot ||
+							(needsEligibilityConfirm && !eligibilityConfirmed) ||
 							(requiresPayment &&
 								(!nonRefundableAccepted || !isUtrValid || !screenshotFile))
 						}

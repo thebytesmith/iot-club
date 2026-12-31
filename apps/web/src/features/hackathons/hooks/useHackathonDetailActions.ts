@@ -71,6 +71,9 @@ interface UseHackathonDetailActionsParams {
   setUtrNumber: (v: string) => void;
   nonRefundableAccepted: boolean;
   setNonRefundableAccepted: (v: boolean) => void;
+  eligibilityConfirmed: boolean;
+  setEligibilityConfirmed: (v: boolean) => void;
+  allowedDepartments?: string[] | undefined;
   screenshotFile: File | null;
   setScreenshotFile: (f: File | null) => void;
   resubmitUtr: string;
@@ -127,6 +130,9 @@ export function useHackathonDetailActions(
     setUtrNumber,
     nonRefundableAccepted,
     setNonRefundableAccepted,
+    eligibilityConfirmed,
+    setEligibilityConfirmed,
+    allowedDepartments = [],
     screenshotFile,
     setScreenshotFile,
     resubmitUtr,
@@ -220,24 +226,44 @@ export function useHackathonDetailActions(
   });
 
   const createTeamMutation = useMutation({
-    mutationFn: () =>
-      apiRequest(`/hackathons/${id ?? ""}/teams`, {
+    mutationFn: () => {
+      const lockedDepartment =
+        allowedDepartments.length === 1
+          ? (allowedDepartments[0] ?? "")
+          : "";
+      const leaderInput = toHackathonLeaderInput(
+        lockedDepartment ? { ...leaderForm, branch: lockedDepartment } : leaderForm,
+      );
+      const rosterInput = toHackathonTeammateInputs(
+        lockedDepartment
+          ? rosterRows.map((row) => ({ ...row, branch: lockedDepartment }))
+          : rosterRows,
+      );
+      return apiRequest(`/hackathons/${id ?? ""}/teams`, {
         method: "POST",
         body: {
           name: teamName,
           track: teamTrack,
           ...(projectType ? { projectType } : {}),
           needsPowerSocket,
-          leader: toHackathonLeaderInput(leaderForm),
-          roster: toHackathonTeammateInputs(rosterRows),
+          leader: leaderInput,
+          roster: rosterInput,
         },
-      }),
+      });
+    },
     onSuccess: () => {
       setTeamName("");
       setTeamTrack("");
       setProjectType("");
       setNeedsPowerSocket(false);
-      setLeaderForm({ ...leaderForm, phone: "", college: "" });
+      setLeaderForm({
+        ...leaderForm,
+        phone: "",
+        college: "",
+        ...(allowedDepartments.length === 1
+          ? { branch: allowedDepartments[0] ?? "" }
+          : {}),
+      });
       setRosterRows([]);
       showSuccessToast("Team created.");
       refresh();
@@ -282,6 +308,7 @@ export function useHackathonDetailActions(
           JSON.stringify({
             ...(utrNumber.trim() ? { utrNumber: utrNumber.trim() } : {}),
             ...(nonRefundableAccepted ? { nonRefundableAccepted: true } : {}),
+            ...(eligibilityConfirmed ? { eligibilityConfirmed: true } : {}),
           }),
         );
         formData.append("screenshot", screenshotFile);
@@ -299,12 +326,14 @@ export function useHackathonDetailActions(
         body: {
           ...(utrNumber.trim() ? { utrNumber: utrNumber.trim() } : {}),
           ...(nonRefundableAccepted ? { nonRefundableAccepted: true } : {}),
+          ...(eligibilityConfirmed ? { eligibilityConfirmed: true } : {}),
         },
       });
     },
     onSuccess: () => {
       setUtrNumber("");
       setNonRefundableAccepted(false);
+      setEligibilityConfirmed(false);
       setScreenshotFile(null);
       showSuccessToast("Team registered successfully.");
       refresh();

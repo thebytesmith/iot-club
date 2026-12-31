@@ -19,7 +19,10 @@ import { scrollToFirstFormError } from "../../lib/form-errors";
 import { compressImageFile } from "../../lib/image-compress";
 import { validateClientImageFile } from "../../components/media/media-utils";
 import { OfflineBanner } from "../../components/ui/OfflineBanner";
-import { EligibilityConfirmBox } from "../../components/ui/EligibilityConfirmBox";
+import {
+  EligibilityBanner,
+  EligibilityConfirmBox,
+} from "../../components/ui/EligibilityConfirmBox";
 import { MembersOnlyNotice } from "../../components/ui/MembersOnlyNotice";
 import {
   Button,
@@ -263,6 +266,7 @@ export function EventParticipationModal({
       noValidate
     >
       <OfflineBanner />
+      {needsEligibilityConfirm ? <EligibilityBanner item={event} /> : null}
       <div
         className={
           theme === "portal"
@@ -300,6 +304,7 @@ export function EventParticipationModal({
         user={user}
         isCompetition={isCompetition}
         participationMode={participationMode}
+        eligibility={event.eligibility}
         allowedDepartments={event.allowedDepartments}
         form={form}
       />

@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import {
   isDepartmentAllowed,
+  isEnrollmentRequired,
   normalizeIndianMobilePhone,
   type HackathonEligibility,
   type HackathonLeaderInput,
@@ -12,28 +13,37 @@ import { Button, Input, Select } from "../../../components/ui/Primitives";
 function DepartmentBranchField({
   value,
   onChange,
+  eligibility = "open",
   allowedDepartments = [],
   disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
+  eligibility?: HackathonEligibility;
   allowedDepartments?: string[] | undefined;
   disabled?: boolean;
 }) {
+  const isCollegeRestricted =
+    eligibility === "college_only" || eligibility === "college";
   if (allowedDepartments.length === 1) {
     return (
       <Input
-        label="Department / Branch *"
+        label={isCollegeRestricted ? "College / Institute *" : "Department *"}
         value={allowedDepartments[0]}
+        readOnly
         disabled
-        hint={`Open to ${allowedDepartments[0]} students`}
+        hint={
+          eligibility === "department_only"
+            ? "Auto-filled for this department-only hackathon"
+            : `Open to ${allowedDepartments[0]} students`
+        }
       />
     );
   }
   if (allowedDepartments.length > 1) {
     return (
       <Select
-        label="Department / Branch *"
+        label={isCollegeRestricted ? "College / Institute *" : "Department *"}
         value={value}
         disabled={disabled}
         onChange={(e) => {
@@ -83,7 +93,10 @@ export function buildLeaderFormState(
     branch?: string;
     year?: number;
   },
+  allowedDepartments: string[] = [],
 ): LeaderFormState {
+  const lockedDepartment =
+    allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "";
   return {
     fullName: existingLeader?.fullName ?? user?.fullName ?? "",
     enrollmentNumber:
@@ -91,7 +104,7 @@ export function buildLeaderFormState(
     email: existingLeader?.email ?? user?.email ?? "",
     phone: existingLeader?.phone ?? "",
     college: existingLeader?.college ?? "",
-    branch: existingLeader?.branch ?? user?.department ?? "",
+    branch: lockedDepartment || (existingLeader?.branch ?? user?.department ?? ""),
     year:
       existingLeader?.year != null
         ? String(existingLeader.year)
@@ -123,14 +136,16 @@ export function isLeaderFormValid(
   allowedDepartments: string[] = [],
 ): boolean {
   const digits = normalizeIndianMobilePhone(state.phone.trim());
-  const enrollmentOk =
-    eligibility === "college"
-      ? state.enrollmentNumber.trim().length >= 3
-      : state.enrollmentNumber.trim().length === 0 ||
-        state.enrollmentNumber.trim().length >= 3;
+  const requireEnrollment = isEnrollmentRequired(eligibility);
+  const enrollmentOk = requireEnrollment
+    ? state.enrollmentNumber.trim().length >= 3
+    : state.enrollmentNumber.trim().length === 0 ||
+      state.enrollmentNumber.trim().length >= 3;
+  const effectiveBranch =
+    allowedDepartments.length === 1 ? allowedDepartments[0] : state.branch;
   const deptOk =
     allowedDepartments.length === 0 ||
-    isDepartmentAllowed(state.branch, allowedDepartments);
+    isDepartmentAllowed(effectiveBranch, allowedDepartments);
   return (
     state.fullName.trim().length >= 2 &&
     enrollmentOk &&
@@ -154,7 +169,7 @@ export function HackathonLeaderSection({
   allowedDepartments?: string[] | undefined;
   disabled?: boolean;
 }) {
-  const isCollege = eligibility === "college";
+  const requireEnrollment = isEnrollmentRequired(eligibility);
   const lockFullName = Boolean(profileUser?.fullName.trim());
   const lockEnrollment = Boolean(profileUser?.enrollmentNumber?.trim());
 
@@ -186,16 +201,20 @@ export function HackathonLeaderSection({
         />
         <Input
           label={
-            isCollege ? "Enrollment Number *" : "Enrollment Number (optional)"
+            requireEnrollment
+              ? "Enrollment Number *"
+              : "Enrollment Number (optional)"
           }
           placeholder="e.g. 23BTCSE001"
           disabled={disabled || lockEnrollment}
           hint={
             lockEnrollment
               ? "From your account profile"
-              : isCollege
-                ? "Required for college-level hackathons"
-                : "Optional for open hackathons"
+              : requireEnrollment
+                ? "Required for this hackathon"
+                : eligibility === "open"
+                  ? "Optional for open hackathons"
+                  : "Optional — enter if applicable"
           }
           value={leader.enrollmentNumber}
           onChange={(e) => {
@@ -233,6 +252,7 @@ export function HackathonLeaderSection({
             onChange={(val) => {
               updateField("branch", val);
             }}
+            eligibility={eligibility}
             allowedDepartments={allowedDepartments}
             disabled={disabled}
           />
@@ -264,14 +284,14 @@ export interface RosterFormRow {
   year: string;
 }
 
-function emptyRosterRow(): RosterFormRow {
+function emptyRosterRow(allowedDepartments: string[] = []): RosterFormRow {
   return {
     fullName: "",
     enrollmentNumber: "",
     email: "",
     phone: "",
     college: "",
-    branch: "",
+    branch: allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "",
     year: "",
   };
 }
@@ -297,15 +317,17 @@ export function isRosterRowsValid(
   eligibility: HackathonEligibility = "open",
   allowedDepartments: string[] = [],
 ): boolean {
+  const requireEnrollment = isEnrollmentRequired(eligibility);
   return rows.every((r) => {
-    const enrollmentOk =
-      eligibility === "college"
-        ? r.enrollmentNumber.trim().length >= 3
-        : r.enrollmentNumber.trim().length === 0 ||
-          r.enrollmentNumber.trim().length >= 3;
+    const enrollmentOk = requireEnrollment
+      ? r.enrollmentNumber.trim().length >= 3
+      : r.enrollmentNumber.trim().length === 0 ||
+        r.enrollmentNumber.trim().length >= 3;
+    const effectiveBranch =
+      allowedDepartments.length === 1 ? allowedDepartments[0] : r.branch;
     const deptOk =
       allowedDepartments.length === 0 ||
-      isDepartmentAllowed(r.branch, allowedDepartments);
+      isDepartmentAllowed(effectiveBranch, allowedDepartments);
     return (
       r.fullName.trim().length >= 2 &&
       enrollmentOk &&
@@ -333,7 +355,7 @@ export function HackathonRosterEditor({
   allowedDepartments?: string[] | undefined;
   disabled?: boolean;
 }) {
-  const isCollege = eligibility === "college";
+  const requireEnrollment = isEnrollmentRequired(eligibility);
   const maxTeammates = Math.max(0, maxTeamSize - 1);
   const totalSize = 1 + rows.length;
 
@@ -366,7 +388,7 @@ export function HackathonRosterEditor({
             size="sm"
             variant="secondary"
             onClick={() => {
-              onChange([...rows, emptyRosterRow()]);
+              onChange([...rows, emptyRosterRow(allowedDepartments)]);
             }}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -420,11 +442,18 @@ export function HackathonRosterEditor({
                 />
                 <Input
                   label={
-                    isCollege
+                    requireEnrollment
                       ? "Enrollment Number *"
                       : "Enrollment Number (optional)"
                   }
                   placeholder="e.g. 23BTCSE001"
+                  hint={
+                    requireEnrollment
+                      ? "Required for this hackathon"
+                      : eligibility === "open"
+                        ? "Optional for open hackathons"
+                        : "Optional — enter if applicable"
+                  }
                   disabled={disabled}
                   value={row.enrollmentNumber}
                   onChange={(e) => {
@@ -442,8 +471,8 @@ export function HackathonRosterEditor({
                   }}
                 />
                 <Input
-                  label="Phone *"
-                  placeholder="+91 9876543210"
+                  label="10-Digit Mobile *"
+                  placeholder="9876543210"
                   disabled={disabled}
                   value={row.phone}
                   onChange={(e) => {
@@ -465,6 +494,7 @@ export function HackathonRosterEditor({
                     onChange={(val) => {
                       updateRow(idx, "branch", val);
                     }}
+                    eligibility={eligibility}
                     allowedDepartments={allowedDepartments}
                     disabled={disabled}
                   />
