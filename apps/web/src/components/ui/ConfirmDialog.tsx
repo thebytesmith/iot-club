@@ -96,7 +96,7 @@ export function ConfirmDialog({
         }
       }}
     >
-      <div className="modal-panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-2 border-line-strong bg-surface shadow-lg">
+      <div className="modal-panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-[1.5px] border-line-strong bg-surface shadow-[4px_4px_0_0_var(--shadow-ink)]">
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-5 py-4">
           <h2 className="text-base font-semibold text-ink-primary">{title}</h2>
           <button

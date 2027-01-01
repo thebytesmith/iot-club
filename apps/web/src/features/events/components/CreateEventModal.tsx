@@ -6,7 +6,6 @@ import {
 	createEventSchema,
 	EVENT_MODES,
 	EVENT_TYPES,
-	parseAllowedDepartmentsInput,
 	type EventDto,
 } from "@iot-club/shared";
 import { apiRequest } from "../../../lib/api-client";
@@ -47,7 +46,6 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 	const [instructorOrg, setInstructorOrg] = useState("");
 	const [instructorBio, setInstructorBio] = useState("");
 	const [tracksText, setTracksText] = useState("");
-	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
 	const [extendedState, setExtendedState] =
 		useState<EventExtendedFormState>(EMPTY_EXTENDED_STATE);
 
@@ -64,6 +62,7 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 			eligibility: "open",
 			eligibilityLabel: "",
 			eligibilityNote: "",
+			allowedColleges: [],
 			allowedDepartments: [],
 			requiresPayment: false,
 			feeAmount: null,
@@ -97,9 +96,8 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 				eligibility: values.eligibility,
 				eligibilityLabel: cleanOptional(values.eligibilityLabel),
 				eligibilityNote: cleanOptional(values.eligibilityNote),
-				allowedDepartments: parseAllowedDepartmentsInput(
-					allowedDepartmentsText,
-				),
+				allowedColleges: values.allowedColleges ?? [],
+				allowedDepartments: values.allowedDepartments ?? [],
 				venue: values.venue.trim(),
 				meetingUrl: cleanOptional(values.meetingUrl),
 				...(isWorkshopType
@@ -244,7 +242,6 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 			setInstructorOrg("");
 			setInstructorBio("");
 			setTracksText("");
-			setAllowedDepartmentsText("");
 			setExtendedState(EMPTY_EXTENDED_STATE);
 			form.reset();
 			void queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -334,12 +331,28 @@ export function CreateEventModal({ open, onClose }: CreateEventModalProps) {
 					onEligibilityNoteChange={(val) => {
 						form.setValue("eligibilityNote", val, { shouldDirty: true });
 					}}
-					allowedDepartmentsText={allowedDepartmentsText}
-					onAllowedDepartmentsTextChange={setAllowedDepartmentsText}
+					allowedColleges={
+						Array.isArray(form.watch("allowedColleges"))
+							? (form.watch("allowedColleges") as string[])
+							: []
+					}
+					onAllowedCollegesChange={(val) => {
+						form.setValue("allowedColleges", val, { shouldDirty: true });
+					}}
+					allowedDepartments={
+						Array.isArray(form.watch("allowedDepartments"))
+							? (form.watch("allowedDepartments") as string[])
+							: []
+					}
+					onAllowedDepartmentsChange={(val) => {
+						form.setValue("allowedDepartments", val, { shouldDirty: true });
+					}}
 					errors={{
 						eligibility: form.formState.errors.eligibility?.message,
 						eligibilityLabel: form.formState.errors.eligibilityLabel?.message,
 						eligibilityNote: form.formState.errors.eligibilityNote?.message,
+						allowedColleges:
+							form.formState.errors.allowedColleges?.message,
 						allowedDepartments:
 							form.formState.errors.allowedDepartments?.message,
 					}}

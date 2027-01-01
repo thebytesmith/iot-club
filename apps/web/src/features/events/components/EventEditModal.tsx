@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
 	EVENT_MODES,
 	EVENT_TYPES,
-	parseAllowedDepartmentsInput,
 	updateEventSchema,
 	type EligibilityTier,
 	type EventDto,
@@ -67,6 +66,8 @@ function toEventEditDefaults(event: EventDto): UpdateEventInput {
 		eligibility: event.eligibility ?? "open",
 		eligibilityLabel: event.eligibilityLabel ?? "",
 		eligibilityNote: event.eligibilityNote ?? "",
+		allowedColleges: event.allowedColleges ?? [],
+		allowedDepartments: event.allowedDepartments ?? [],
 		attendancePoints: String(event.attendancePoints),
 		waitlistEnabled: event.waitlistEnabled,
 		waitlistCapacity:
@@ -116,7 +117,6 @@ export function EventEditModal({
 	const [instructorOrg, setInstructorOrg] = useState("");
 	const [instructorBio, setInstructorBio] = useState("");
 	const [tracksText, setTracksText] = useState("");
-	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
 	const [extendedState, setExtendedState] =
 		useState<EventExtendedFormState>(EMPTY_EXTENDED_STATE);
 	const [extraDirty, setExtraDirty] = useState(false);
@@ -133,7 +133,6 @@ export function EventEditModal({
 		setInstructorOrg(event.instructor?.org ?? "");
 		setInstructorBio(event.instructor?.bio ?? "");
 		setTracksText((event.tracks ?? []).join(", "));
-		setAllowedDepartmentsText((event.allowedDepartments ?? []).join(", "));
 		setExtendedState(eventToExtendedState(event));
 		setExtraDirty(false);
 	}, [open, event, form]);
@@ -180,7 +179,8 @@ export function EventEditModal({
 				values.eligibilityNote.trim()
 					? values.eligibilityNote.trim()
 					: null,
-			allowedDepartments: parseAllowedDepartmentsInput(allowedDepartmentsText),
+			allowedColleges: values.allowedColleges ?? [],
+			allowedDepartments: values.allowedDepartments ?? [],
 			...(values.startsAt instanceof Date
 				? { startsAt: values.startsAt.toISOString() }
 				: {}),
@@ -309,15 +309,29 @@ export function EventEditModal({
 					onEligibilityNoteChange={(val) => {
 						form.setValue("eligibilityNote", val, { shouldDirty: true });
 					}}
-					allowedDepartmentsText={allowedDepartmentsText}
-					onAllowedDepartmentsTextChange={(val) => {
-						setAllowedDepartmentsText(val);
+					allowedColleges={
+						Array.isArray(form.watch("allowedColleges"))
+							? (form.watch("allowedColleges") as string[])
+							: []
+					}
+					onAllowedCollegesChange={(val) => {
+						form.setValue("allowedColleges", val, { shouldDirty: true });
+						setExtraDirty(true);
+					}}
+					allowedDepartments={
+						Array.isArray(form.watch("allowedDepartments"))
+							? (form.watch("allowedDepartments") as string[])
+							: []
+					}
+					onAllowedDepartmentsChange={(val) => {
+						form.setValue("allowedDepartments", val, { shouldDirty: true });
 						setExtraDirty(true);
 					}}
 					errors={{
 						eligibility: errors.eligibility?.message,
 						eligibilityLabel: errors.eligibilityLabel?.message,
 						eligibilityNote: errors.eligibilityNote?.message,
+						allowedColleges: errors.allowedColleges?.message,
 						allowedDepartments: errors.allowedDepartments?.message,
 					}}
 				/>

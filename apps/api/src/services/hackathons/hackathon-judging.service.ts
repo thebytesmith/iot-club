@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
-import type { UserRole } from "@iot-club/shared";
+import {
+  computeSubmissionWindowMeta,
+  type UserRole,
+} from "@iot-club/shared";
 import {
   HackathonEvaluationModel,
   HackathonJudgeModel,
@@ -101,6 +104,34 @@ export async function assignHackathonJudge(
   });
 }
 
+export async function removeHackathonJudge(
+  actorId: string,
+  actorRole: UserRole,
+  hackathonId: string,
+  judgeUserId: string,
+  meta: RequestMeta,
+): Promise<void> {
+  if (actorRole !== "core" && actorRole !== "admin") {
+    throw forbidden("Only core or admin staff can remove judges");
+  }
+  const deleted = await HackathonJudgeModel.findOneAndDelete({
+    hackathonId: new mongoose.Types.ObjectId(hackathonId),
+    userId: new mongoose.Types.ObjectId(judgeUserId),
+  }).lean();
+  if (!deleted) {
+    throw notFound("Judge assignment not found");
+  }
+  await recordAuditLog({
+    actorId,
+    actorRole,
+    action: "HACKATHON_JUDGE_REMOVED",
+    targetType: "Hackathon",
+    targetId: hackathonId,
+    before: { judgeUserId, assignedTracks: deleted.assignedTracks },
+    requestId: meta.requestId,
+  });
+}
+
 export async function evaluateHackathonSubmission(
   judgeUserId: string,
   hackathonId: string,
@@ -167,6 +198,16 @@ export async function evaluateHackathonSubmission(
   }
   if (hackathon.status !== "judging") {
     throw conflict("Hackathon is not currently in judging phase");
+  }
+  const windowMeta = computeSubmissionWindowMeta({
+    submissionDeadline: hackathon.submissionDeadline,
+    submissionOpenHoursBefore: hackathon.submissionOpenHoursBefore,
+    allowSubmissions: hackathon.allowSubmissions,
+  });
+  if (!windowMeta.isJudgingUnlocked) {
+    throw conflict(
+      `Judging is locked until ${hackathon.submissionOpenHoursBefore} hour(s) before the submission deadline`,
+    );
   }
   if (submission.isDraft) {
     throw conflict("Cannot evaluate a draft submission");

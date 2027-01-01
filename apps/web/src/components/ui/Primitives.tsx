@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { AlertCircle, Inbox, Loader2, RefreshCw, X } from "lucide-react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { AlertCircle, Check, Inbox, Loader2, RefreshCw, X } from "lucide-react";
 import {
   buttonClasses,
   type ButtonSize,
@@ -44,18 +44,79 @@ export function Button({
 }
 
 export function Card({
+  tier = "card",
   className = "",
   children,
 }: {
+  tier?: "card" | "utility" | "interactive";
   className?: string;
   children: ReactNode;
 }) {
+  const tierClass =
+    tier === "utility"
+      ? "surface-utility"
+      : tier === "interactive"
+        ? "dash-card--interactive"
+        : "dash-card";
   return (
     <div
-      className={`dash-card rounded-lg border border-line bg-surface p-4 transition-colors duration-150 sm:p-6 ${className}`}
+      className={`${tierClass} rounded-lg p-4 transition-colors duration-150 sm:p-6 ${className}`}
     >
       {children}
     </div>
+  );
+}
+
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+  badge,
+  className = "",
+  id,
+}: {
+  label: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  badge?: ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+
+  return (
+    <label
+      htmlFor={fieldId}
+      className={`inline-flex select-none items-center gap-2.5 text-sm text-ink-primary ${
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+      } ${className}`}
+    >
+      <span className="relative inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+        <input
+          id={fieldId}
+          type="checkbox"
+          className="peer sr-only"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => {
+            onChange(e.target.checked);
+          }}
+        />
+        <span className="flex h-[18px] w-[18px] items-center justify-center rounded-sm border-[1.5px] border-line-strong bg-surface transition-colors peer-checked:border-line-strong peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+          {checked ? (
+            <Check
+              className="h-3 w-3 stroke-[2.75] text-ink-inverse"
+              aria-hidden="true"
+            />
+          ) : null}
+        </span>
+      </span>
+      <span className="min-w-0">{label}</span>
+      {badge ? <span className="shrink-0">{badge}</span> : null}
+    </label>
   );
 }
 
@@ -382,18 +443,32 @@ export function EmptyState({
   title,
   description,
   action,
+  icon: Icon = Inbox,
+  variant = "embedded",
+  className = "",
 }: {
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+  variant?: "embedded" | "card";
+  className?: string;
 }) {
+  const baseClass =
+    variant === "card"
+      ? "dash-card flex flex-col items-center justify-center rounded-lg px-6 py-12 text-center"
+      : "dash-subpanel flex flex-1 flex-col items-center justify-center rounded-lg px-6 py-10 text-center";
   return (
-    <div className="dash-subpanel flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-subtle text-ink-secondary">
-        <Inbox className="h-6 w-6" aria-hidden="true" />
+    <div className={`${baseClass} ${className}`}>
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg border-[1.5px] border-line-strong bg-surface text-ink-secondary">
+        <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
       <h3 className="text-base font-semibold text-ink-primary">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-ink-secondary">{description}</p>
+      {description ? (
+        <p className="mt-1 max-w-md text-sm text-ink-secondary">
+          {description}
+        </p>
+      ) : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

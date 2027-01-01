@@ -73,7 +73,7 @@ describe("Problem Statements Release Control & Public Notice", () => {
         "Problem statements will be released 48 hours before the event.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("08 Jan 2027, 09:00 AM")).toBeInTheDocument();
+    expect(screen.getByText("08 Jan 2027, 9:00 AM")).toBeInTheDocument();
   });
 
   it("renders custom scheduled notice copy and hidden notice copy", () => {
@@ -158,7 +158,7 @@ describe("Problem Statements Release Control & Public Notice", () => {
       screen.getByText("Scheduled · 09 Jan 2027, 10:00 AM"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Reset to 48h before" }),
+      screen.getByRole("button", { name: "Reset to 48h default" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Drafts saved — hidden from public until release"),

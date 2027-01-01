@@ -4,10 +4,17 @@ import {
 } from "@iot-club/shared";
 
 function getEligibilityConfirmCopy(
+	allowedColleges?: string[] | null,
 	allowedDepartments?: string[] | null,
 ): string {
+	if (allowedColleges && allowedColleges.length === 1 && allowedDepartments && allowedDepartments.length === 1) {
+		return `I confirm everyone registering is from ${allowedDepartments[0]}, ${allowedColleges[0]}.`;
+	}
 	if (allowedDepartments && allowedDepartments.length === 1) {
 		return `I confirm everyone registering is from ${allowedDepartments[0]}.`;
+	}
+	if (allowedColleges && allowedColleges.length === 1) {
+		return `I confirm everyone registering is from ${allowedColleges[0]}.`;
 	}
 	return "I confirm everyone registering is eligible to join.";
 }
@@ -49,7 +56,10 @@ export function EligibilityConfirmBox({
 }) {
 	const label = getEligibilityDisplayLabel(item);
 	const note = item.eligibilityNote?.trim();
-	const confirmText = getEligibilityConfirmCopy(item.allowedDepartments);
+	const confirmText = getEligibilityConfirmCopy(
+		item.allowedColleges,
+		item.allowedDepartments,
+	);
 
 	return (
 		<div className="space-y-2 rounded-md border border-line bg-subtle p-3 text-xs text-ink-primary">

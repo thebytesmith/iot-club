@@ -83,6 +83,13 @@ function renderButtonHtml(button: EmailButton): string {
   `.trim();
 }
 
+/** Escapes HTML and converts newlines (`\r\n`, `\r`, `\n`) into `<br />` for email clients. */
+export function formatMultilineHtml(text: string): string {
+  return escapeHtml(text.trim())
+    .replace(/\r\n|\r/g, "\n")
+    .replace(/\n/g, "<br />");
+}
+
 function renderDetailsTable(rows: EmailDetailRow[]): string {
   if (rows.length === 0) return "";
   const bodyRows = rows
@@ -96,7 +103,7 @@ function renderDetailsTable(rows: EmailDetailRow[]): string {
             ${escapeHtml(row.label)}
           </td>
           <td valign="top" style="padding:10px 14px;${borderTop}font-family:${valueFont};font-size:13px;font-weight:600;line-height:1.45;color:#1C1F26;word-break:break-word;">
-            ${escapeHtml(row.value)}
+            ${formatMultilineHtml(row.value)}
           </td>
         </tr>
       `.trim();
@@ -131,7 +138,7 @@ function renderCallout(callout: EmailCallout): string {
             ${escapeHtml(callout.title)}
           </p>
           <p style="margin:0;font-family:${FONT_SANS};font-size:14px;line-height:1.55;color:#1C1F26;">
-            ${escapeHtml(callout.body)}
+            ${formatMultilineHtml(callout.body)}
           </p>
           ${ctaHtml}
         </td>
@@ -148,7 +155,7 @@ export function renderPastelEmailHtml(options: PastelEmailOptions): string {
   const paragraphsHtml = options.paragraphs
     .map(
       (p) =>
-        `<p style="margin:12px 0 0 0;font-family:${FONT_SANS};font-size:15px;line-height:1.6;color:#1C1F26;">${escapeHtml(p)}</p>`,
+        `<p style="margin:12px 0 0 0;font-family:${FONT_SANS};font-size:15px;line-height:1.6;color:#1C1F26;">${formatMultilineHtml(p)}</p>`,
     )
     .join("");
   const detailsHtml = options.details

@@ -155,6 +155,29 @@ export const allowedDepartmentsSchema = z.preprocess(
     .max(20, "You can list at most 20 allowed departments"),
 );
 
+export const allowedCollegesSchema = z.preprocess(
+  (val: unknown) => {
+    if (!Array.isArray(val)) return val;
+    const items = val as unknown[];
+    return Array.from(
+      new Set(
+        items
+          .map((item) => (typeof item === "string" ? item.trim() : item))
+          .filter((item) => item !== ""),
+      ),
+    );
+  },
+  z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, "College name cannot be empty")
+        .max(160, "College name must be 160 characters or fewer"),
+    )
+    .max(20, "You can list at most 20 allowed colleges"),
+);
+
 export const isoDateSchema = z.coerce.date();
 
 export const cursorPaginationQuerySchema = z

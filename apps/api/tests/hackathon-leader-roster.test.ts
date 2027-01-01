@@ -107,7 +107,7 @@ describe("Hackathon Leader-Only Roster, Edit Lock & Legacy Safety", () => {
             fullName: "Alice Dev",
             enrollmentNumber: "23BT001",
             email: "alice@iot.edu",
-            phone: "9876543210",
+            phone: "9876543211",
           },
         ],
       })
@@ -131,7 +131,7 @@ describe("Hackathon Leader-Only Roster, Edit Lock & Legacy Safety", () => {
             fullName: "Alice Dev",
             enrollmentNumber: "23BT001",
             email: "alice@iot.edu",
-            phone: "9876543210",
+            phone: "9876543211",
           },
         ],
       });
@@ -635,11 +635,11 @@ describe("Hackathon Leader-Only Roster, Edit Lock & Legacy Safety", () => {
       role: "participant",
     });
 
-    // 1) College hackathon rejects missing leader or teammate enrollmentNumber with 400
+    // 1) College hackathon allows Stage 1 draft, then rejects missing leader/teammate enrollmentNumber on Stage 2 finalize
     const collegeHackId = await createOpenHackathon(core.accessToken, {
       eligibility: "college",
     });
-    const missingLeaderEnroll = await request(ctx.app)
+    const draftRes = await request(ctx.app)
       .post(`/api/v1/hackathons/${collegeHackId}/teams`)
       .set("Authorization", `Bearer ${openLead1.accessToken}`)
       .send({
@@ -647,21 +647,6 @@ describe("Hackathon Leader-Only Roster, Edit Lock & Legacy Safety", () => {
         track: "Embedded",
         leader: {
           fullName: "Open Lead One",
-          phone: "9876543210",
-        },
-        roster: [],
-      });
-    expect(missingLeaderEnroll.status).toBe(400);
-
-    const missingMateEnroll = await request(ctx.app)
-      .post(`/api/v1/hackathons/${collegeHackId}/teams`)
-      .set("Authorization", `Bearer ${openLead1.accessToken}`)
-      .send({
-        name: "College No Mate Enroll",
-        track: "Embedded",
-        leader: {
-          fullName: "Open Lead One",
-          enrollmentNumber: "23BTCOL01",
           phone: "9876543210",
         },
         roster: [
@@ -672,7 +657,14 @@ describe("Hackathon Leader-Only Roster, Edit Lock & Legacy Safety", () => {
           },
         ],
       });
-    expect(missingMateEnroll.status).toBe(400);
+    expect(draftRes.status).toBe(201);
+    const draftTeamId = (draftRes.body as { data: { id: string } }).data.id;
+
+    const finalizeMissingEnroll = await request(ctx.app)
+      .post(`/api/v1/hackathons/${collegeHackId}/teams/${draftTeamId}/register`)
+      .set("Authorization", `Bearer ${openLead1.accessToken}`)
+      .send({ eligibilityConfirmed: true });
+    expect(finalizeMissingEnroll.status).toBe(400);
 
     // 2) Open hackathon accepts multiple teams with no enrollmentNumber (no E11000 / 500)
     const openHackId = await createOpenHackathon(core.accessToken, {

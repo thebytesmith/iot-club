@@ -3,8 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+	getEligibilityRequirements,
 	hasSpecificEligibility,
+	isCollegeAllowed,
 	isDepartmentAllowed,
+	normalizeIndianMobilePhone,
 	participateInEventSchema,
 	UPI_REFERENCE_ERROR,
 	UPI_REFERENCE_REGEX,
@@ -54,9 +57,22 @@ export function PublicEventRegistrationForm({
 	const screenshotInputId = useId();
 	const eligibilityConfirmId = useId();
 
+	const allowedColleges = useMemo(
+		() => event.allowedColleges ?? [],
+		[event.allowedColleges],
+	);
 	const allowedDepartments = useMemo(
 		() => event.allowedDepartments ?? [],
 		[event.allowedDepartments],
+	);
+	const req = useMemo(
+		() =>
+			getEligibilityRequirements(
+				event.eligibility,
+				allowedColleges,
+				allowedDepartments,
+			),
+		[event.eligibility, allowedColleges, allowedDepartments],
 	);
 	const needsEligibilityConfirm = hasSpecificEligibility(event);
 
@@ -92,6 +108,9 @@ export function PublicEventRegistrationForm({
 				? user.department
 				: "";
 
+	const defaultCollege =
+		allowedColleges.length === 1 ? allowedColleges[0] : "";
+
 	const form = useForm<PublicParticipateValues>({
 		resolver: zodResolver(participateInEventSchema),
 		defaultValues: {
@@ -99,17 +118,26 @@ export function PublicEventRegistrationForm({
 			email: "",
 			password: "",
 			phone: "",
+			enrollmentNumber: user?.enrollmentNumber ?? "",
+			college: defaultCollege,
+			department: defaultDepartment,
 			organization: defaultDepartment,
+			branch: "",
+			year: user?.yearOfStudy,
 			utrNumber: "",
 			nonRefundableAccepted: false,
 		},
 	});
 
 	useEffect(() => {
+		if (allowedColleges.length === 1) {
+			form.setValue("college", allowedColleges[0]);
+		}
 		if (allowedDepartments.length === 1) {
+			form.setValue("department", allowedDepartments[0]);
 			form.setValue("organization", allowedDepartments[0]);
 		}
-	}, [allowedDepartments, form]);
+	}, [allowedColleges, allowedDepartments, form]);
 
 	const nonRefundableAccepted = Boolean(form.watch("nonRefundableAccepted"));
 
@@ -130,11 +158,23 @@ export function PublicEventRegistrationForm({
 			const trimmedName = values.fullName?.trim() ?? "";
 			const trimmedEmail = values.email?.trim() ?? "";
 			const rawPassword = values.password ?? "";
-			const trimmedPhone = values.phone?.trim() ?? "";
+			const trimmedPhone = normalizeIndianMobilePhone(values.phone?.trim() ?? "");
+			const trimmedEnrollment = values.enrollmentNumber?.trim().toUpperCase() ?? "";
+			const trimmedCollege =
+				allowedColleges.length === 1
+					? allowedColleges[0]
+					: (values.college?.trim() ?? "");
 			const trimmedDepartment =
 				allowedDepartments.length === 1
 					? allowedDepartments[0]
-					: (values.organization?.trim() ?? "");
+					: (values.department?.trim() || values.organization?.trim() || "");
+			const trimmedBranch = values.branch?.trim() ?? "";
+			const parsedYear =
+				typeof values.year === "number"
+					? values.year
+					: typeof values.year === "string" && values.year.trim() !== ""
+						? Number(values.year)
+						: undefined;
 			const trimmedUtr = values.utrNumber?.trim() ?? "";
 
 			const res = await apiRequest<ParticipateResponse>(
@@ -150,7 +190,18 @@ export function PublicEventRegistrationForm({
 								}
 							: {}),
 						...(trimmedPhone ? { phone: trimmedPhone } : {}),
-						...(trimmedDepartment ? { organization: trimmedDepartment } : {}),
+						...(trimmedEnrollment ? { enrollmentNumber: trimmedEnrollment } : {}),
+						...(trimmedCollege ? { college: trimmedCollege } : {}),
+						...(trimmedDepartment
+							? {
+									department: trimmedDepartment,
+									organization: trimmedDepartment,
+								}
+							: {}),
+						...(trimmedBranch ? { branch: trimmedBranch } : {}),
+						...(parsedYear != null && !Number.isNaN(parsedYear)
+							? { year: parsedYear }
+							: {}),
 						...(needsEligibilityConfirm ? { eligibilityConfirmed: true } : {}),
 						...(Object.keys(customAnswers).length > 0
 							? {
@@ -200,7 +251,12 @@ export function PublicEventRegistrationForm({
 				email: "",
 				password: "",
 				phone: "",
+				enrollmentNumber: user?.enrollmentNumber ?? "",
+				college: allowedColleges.length === 1 ? allowedColleges[0] : "",
+				department: allowedDepartments.length === 1 ? allowedDepartments[0] : "",
 				organization: allowedDepartments.length === 1 ? allowedDepartments[0] : "",
+				branch: "",
+				year: user?.yearOfStudy,
 				utrNumber: "",
 				nonRefundableAccepted: false,
 			});
@@ -255,18 +311,88 @@ export function PublicEventRegistrationForm({
 			}
 		}
 
-		if (allowedDepartments.length > 0) {
-			const deptValue =
-				allowedDepartments.length === 1
-					? allowedDepartments[0]
-					: (values.organization?.trim() ?? "");
-			if (!isDepartmentAllowed(deptValue, allowedDepartments)) {
-				form.setError("organization", {
-					type: "manual",
-					message: "Please select an allowed department.",
-				});
-				hasManualError = true;
-			}
+		if (!/^\d{10}$/.test(normalizeIndianMobilePhone(values.phone?.trim() ?? ""))) {
+			form.setError("phone", {
+				type: "manual",
+				message: "Please enter a valid 10-digit mobile number.",
+			});
+			hasManualError = true;
+		}
+
+		if (
+			req.enrollmentNumberRequired &&
+			(values.enrollmentNumber?.trim() ?? "").length < 3
+		) {
+			form.setError("enrollmentNumber", {
+				type: "manual",
+				message: "Enrollment Number is required for this event.",
+			});
+			hasManualError = true;
+		}
+
+		const collegeValue =
+			allowedColleges.length === 1
+				? allowedColleges[0]
+				: (values.college?.trim() ?? "");
+		if (
+			(req.collegeRequired && !collegeValue) ||
+			(allowedColleges.length > 0 &&
+				collegeValue &&
+				!isCollegeAllowed(collegeValue, allowedColleges))
+		) {
+			form.setError("college", {
+				type: "manual",
+				message:
+					allowedColleges.length > 0
+						? `College must be ${allowedColleges.join("; ")}.`
+						: "College is required.",
+			});
+			hasManualError = true;
+		}
+
+		const deptValue =
+			allowedDepartments.length === 1
+				? allowedDepartments[0]
+				: (values.department?.trim() || values.organization?.trim() || "");
+		if (
+			(req.departmentRequired && !deptValue) ||
+			(allowedDepartments.length > 0 &&
+				deptValue &&
+				!isDepartmentAllowed(deptValue, allowedDepartments))
+		) {
+			form.setError("department", {
+				type: "manual",
+				message:
+					allowedDepartments.length > 0
+						? `Department must be ${allowedDepartments.join("; ")}.`
+						: "Department is required.",
+			});
+			hasManualError = true;
+		}
+
+		if (req.branchRequired && !(values.branch?.trim() ?? "")) {
+			form.setError("branch", {
+				type: "manual",
+				message: "Branch is required.",
+			});
+			hasManualError = true;
+		}
+
+		const yearNum =
+			typeof values.year === "number"
+				? values.year
+				: typeof values.year === "string" && values.year.trim() !== ""
+					? Number(values.year)
+					: NaN;
+		if (
+			req.yearRequired &&
+			(Number.isNaN(yearNum) || yearNum < 1 || yearNum > 6)
+		) {
+			form.setError("year", {
+				type: "manual",
+				message: "Year (1-6) is required.",
+			});
+			hasManualError = true;
 		}
 
 		if (needsEligibilityConfirm && !eligibilityConfirmed) {
@@ -422,11 +548,12 @@ export function PublicEventRegistrationForm({
 
 			<div className="brutal-field">
 				<label htmlFor="ev-reg-phone" className="brutal-field__label">
-					Phone
+					10-Digit Mobile *
 				</label>
 				<input
 					id="ev-reg-phone"
 					type="tel"
+					placeholder="9876543210"
 					className="brutal-input"
 					aria-invalid={form.formState.errors.phone ? "true" : undefined}
 					aria-describedby={
@@ -446,8 +573,80 @@ export function PublicEventRegistrationForm({
 			</div>
 
 			<div className="brutal-field">
+				<label htmlFor="ev-reg-enroll" className="brutal-field__label">
+					Enrollment Number {req.enrollmentNumberRequired ? "*" : "(optional)"}
+				</label>
+				<input
+					id="ev-reg-enroll"
+					type="text"
+					placeholder="e.g. 23BTCSE001"
+					className="brutal-input"
+					aria-invalid={
+						form.formState.errors.enrollmentNumber ? "true" : undefined
+					}
+					{...form.register("enrollmentNumber")}
+				/>
+				{form.formState.errors.enrollmentNumber?.message ? (
+					<p role="alert" className="text-xs text-danger-text">
+						{form.formState.errors.enrollmentNumber.message}
+					</p>
+				) : null}
+			</div>
+
+			<div className="brutal-field">
+				<label htmlFor="ev-reg-college" className="brutal-field__label">
+					College {req.collegeRequired || allowedColleges.length > 0 ? "*" : "(optional)"}
+				</label>
+				{allowedColleges.length === 1 ? (
+					<>
+						<input
+							id="ev-reg-college"
+							type="text"
+							readOnly
+							className="brutal-input bg-subtle text-ink-secondary"
+							value={allowedColleges[0]}
+						/>
+						<p className="text-xs text-ink-secondary">
+							Auto-filled and locked for this event
+						</p>
+					</>
+				) : allowedColleges.length > 1 ? (
+					<select
+						id="ev-reg-college"
+						className="brutal-select"
+						aria-invalid={form.formState.errors.college ? "true" : undefined}
+						{...form.register("college")}
+					>
+						<option value="">Select college...</option>
+						{allowedColleges.map((col) => (
+							<option key={col} value={col}>
+								{col}
+							</option>
+						))}
+					</select>
+				) : (
+					<input
+						id="ev-reg-college"
+						type="text"
+						placeholder="College / Institute"
+						className="brutal-input"
+						aria-invalid={form.formState.errors.college ? "true" : undefined}
+						{...form.register("college")}
+					/>
+				)}
+				{form.formState.errors.college?.message ? (
+					<p role="alert" className="text-xs text-danger-text">
+						{form.formState.errors.college.message}
+					</p>
+				) : null}
+			</div>
+
+			<div className="brutal-field">
 				<label htmlFor="ev-reg-dept" className="brutal-field__label">
-					Department {allowedDepartments.length > 0 ? "*" : "(optional)"}
+					Department{" "}
+					{req.departmentRequired || allowedDepartments.length > 0
+						? "*"
+						: "(optional)"}
 				</label>
 				{allowedDepartments.length === 1 ? (
 					<>
@@ -459,9 +658,7 @@ export function PublicEventRegistrationForm({
 							value={allowedDepartments[0]}
 						/>
 						<p className="text-xs text-ink-secondary">
-							{event.eligibility === "department_only"
-								? "Auto-filled for this department-only event"
-								: `Open to ${allowedDepartments[0]} students`}
+							Auto-filled and locked for this event
 						</p>
 					</>
 				) : allowedDepartments.length > 1 ? (
@@ -469,12 +666,12 @@ export function PublicEventRegistrationForm({
 						id="ev-reg-dept"
 						className="brutal-select"
 						aria-invalid={
-							form.formState.errors.organization ? "true" : undefined
+							form.formState.errors.department ? "true" : undefined
 						}
 						aria-describedby={
-							form.formState.errors.organization ? "ev-reg-dept-err" : undefined
+							form.formState.errors.department ? "ev-reg-dept-err" : undefined
 						}
-						{...form.register("organization")}
+						{...form.register("department")}
 					>
 						<option value="">Select department...</option>
 						{allowedDepartments.map((dept) => (
@@ -490,23 +687,64 @@ export function PublicEventRegistrationForm({
 						placeholder="e.g. School of Instrumentation (SOI)"
 						className="brutal-input"
 						aria-invalid={
-							form.formState.errors.organization ? "true" : undefined
+							form.formState.errors.department ? "true" : undefined
 						}
 						aria-describedby={
-							form.formState.errors.organization ? "ev-reg-dept-err" : undefined
+							form.formState.errors.department ? "ev-reg-dept-err" : undefined
 						}
-						{...form.register("organization")}
+						{...form.register("department")}
 					/>
 				)}
-				{form.formState.errors.organization?.message ? (
+				{form.formState.errors.department?.message ? (
 					<p
 						id="ev-reg-dept-err"
 						role="alert"
 						className="text-xs text-danger-text"
 					>
-						{form.formState.errors.organization.message}
+						{form.formState.errors.department.message}
 					</p>
 				) : null}
+			</div>
+
+			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div className="brutal-field">
+					<label htmlFor="ev-reg-branch" className="brutal-field__label">
+						Branch {req.branchRequired ? "*" : "(optional)"}
+					</label>
+					<input
+						id="ev-reg-branch"
+						type="text"
+						placeholder="e.g. CSE / ECE / IoT"
+						className="brutal-input"
+						aria-invalid={form.formState.errors.branch ? "true" : undefined}
+						{...form.register("branch")}
+					/>
+					{form.formState.errors.branch?.message ? (
+						<p role="alert" className="text-xs text-danger-text">
+							{form.formState.errors.branch.message}
+						</p>
+					) : null}
+				</div>
+				<div className="brutal-field">
+					<label htmlFor="ev-reg-year" className="brutal-field__label">
+						Year {req.yearRequired ? "*" : "(optional)"}
+					</label>
+					<input
+						id="ev-reg-year"
+						type="number"
+						min={1}
+						max={6}
+						placeholder="1-6"
+						className="brutal-input"
+						aria-invalid={form.formState.errors.year ? "true" : undefined}
+						{...form.register("year")}
+					/>
+					{form.formState.errors.year?.message ? (
+						<p role="alert" className="text-xs text-danger-text">
+							{form.formState.errors.year.message}
+						</p>
+					) : null}
+				</div>
 			</div>
 
 			<CustomRegistrationFieldsInput

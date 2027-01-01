@@ -44,6 +44,7 @@ export function LeaderboardTable({
         />
       ) : !entries || entries.length === 0 ? (
         <EmptyState
+          icon={Trophy}
           title="No leaderboard standings yet"
           description="Points earned from attended events and club contributions will rank active members here."
         />
@@ -58,7 +59,7 @@ export function LeaderboardTable({
                 <th className="px-4 py-3 text-right">Points</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-black/15 dark:divide-white/15">
               {entries.map((entry) => (
                 <tr key={entry.userId} className="hover:bg-subtle/60">
                   <td className="px-4 py-3 font-mono font-semibold text-ink-primary tabular-nums">
@@ -74,7 +75,7 @@ export function LeaderboardTable({
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-ink-secondary tabular-nums">
+                  <td className="px-4 py-3 text-right text-ink-secondary tabular-nums">
                     {entry.eventsAttended}
                   </td>
                   <td className="px-4 py-3 text-right font-mono font-semibold text-ink-primary tabular-nums">

@@ -14,6 +14,7 @@ import {
   HackathonTeamModel,
   type IHackathon,
 } from "../../db/models/hackathon.model.js";
+import { UserModel } from "../../db/models/user.model.js";
 import {
   mediaStorage,
   safeDeleteCloudinaryAsset,
@@ -52,6 +53,12 @@ export async function getHackathonDetail(
   submissions: HackathonSubmissionDto[];
   isJudge: boolean;
   judgeAssignedTracks?: string[];
+  judges?: Array<{
+    userId: string;
+    fullName: string;
+    email: string;
+    assignedTracks: string[];
+  }>;
 }> {
   await syncDueHackathonPhases();
   const hackathon = await HackathonModel.findById(hackathonId);
@@ -87,6 +94,25 @@ export async function getHackathonDetail(
       : Promise.resolve(null),
   ]);
 
+  const myTeamIds = new Set(
+    actor
+      ? teamDtos
+          .filter(
+            (t) =>
+              t.createdBy === actor.userId ||
+              t.members.some(
+                (m) => m.userId === actor.userId && m.status === "active",
+              ),
+          )
+          .map((t) => t.id)
+      : [],
+  );
+
+  const visibleTeams =
+    isStaff || judgeRecord
+      ? teamDtos
+      : teamDtos.filter((t) => myTeamIds.has(t.id));
+
   const teamNameMap = new Map(teams.map((t) => [t._id.toString(), t.name]));
   const teamTrackMap = new Map(teams.map((t) => [t._id.toString(), t.track]));
   const judgeAssignedTracks = judgeRecord?.assignedTracks ?? [];
@@ -96,7 +122,11 @@ export async function getHackathonDetail(
           const track = teamTrackMap.get(s.teamId.toString());
           return track ? judgeAssignedTracks.includes(track) : false;
         })
-      : submissions;
+      : !isStaff && !judgeRecord
+        ? hackathon.status === "results_published"
+          ? submissions.filter((s) => !s.isDraft)
+          : submissions.filter((s) => myTeamIds.has(s.teamId.toString()))
+        : submissions;
 
   const canSeeScores =
     hackathon.status === "results_published" || isStaff || Boolean(judgeRecord);
@@ -127,9 +157,33 @@ export async function getHackathonDetail(
         )
       : false);
 
+  const staffJudges = isStaff
+    ? await (async () => {
+        const docs = await HackathonJudgeModel.find({
+          hackathonId: hackathon._id,
+        }).lean();
+        if (docs.length === 0) return [];
+        const users = await UserModel.find({
+          _id: { $in: docs.map((d) => d.userId) },
+        })
+          .select("_id fullName email")
+          .lean();
+        const uMap = new Map(users.map((u) => [u._id.toString(), u]));
+        return docs.map((d) => {
+          const u = uMap.get(d.userId.toString());
+          return {
+            userId: d.userId.toString(),
+            fullName: u?.fullName ?? d.userId.toString(),
+            email: u?.email ?? "",
+            assignedTracks: d.assignedTracks,
+          };
+        });
+      })()
+    : undefined;
+
   return {
     hackathon: toHackathonDto(hackathon, canSeeGated, isStaff),
-    teams: teamDtos,
+    teams: visibleTeams,
     submissions: filteredSubmissions.map((s) => {
       const subEvals = evalsBySub.get(s._id.toString()) ?? [];
       const avg =
@@ -160,6 +214,7 @@ export async function getHackathonDetail(
     }),
     isJudge: Boolean(judgeRecord),
     ...(judgeRecord ? { judgeAssignedTracks } : {}),
+    ...(staffJudges ? { judges: staffJudges } : {}),
   };
 }
 

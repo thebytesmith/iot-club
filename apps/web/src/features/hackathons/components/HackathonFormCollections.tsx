@@ -54,6 +54,10 @@ interface HackathonFormCollectionsProps {
 	setRequireDemoUrl: (v: boolean) => void;
 	requirePitchDeckUrl: boolean;
 	setRequirePitchDeckUrl: (v: boolean) => void;
+	submissionOpenHoursBefore: string;
+	setSubmissionOpenHoursBefore: (v: string) => void;
+	allowSubmissions: boolean;
+	setAllowSubmissions: (v: boolean) => void;
 	contactName: string;
 	setContactName: (v: string) => void;
 	contactEmail: string;
@@ -93,6 +97,10 @@ export function HackathonFormCollections({
 	setRequireDemoUrl,
 	requirePitchDeckUrl,
 	setRequirePitchDeckUrl,
+	submissionOpenHoursBefore,
+	setSubmissionOpenHoursBefore,
+	allowSubmissions,
+	setAllowSubmissions,
 	contactName,
 	setContactName,
 	contactEmail,
@@ -609,6 +617,30 @@ export function HackathonFormCollections({
 							}}
 						/>
 						Require Pitch Deck URL
+					</label>
+				</div>
+				<div className="mt-3 grid grid-cols-1 gap-3 border-t border-line pt-3 sm:grid-cols-2">
+					<Input
+						label="Lock Submissions & Judging Until (hours before deadline)"
+						type="number"
+						min={0}
+						max={720}
+						step="0.5"
+						placeholder="Leave blank for no pre-deadline lock"
+						value={submissionOpenHoursBefore}
+						onChange={(e) => {
+							setSubmissionOpenHoursBefore(e.target.value);
+						}}
+					/>
+					<label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-primary">
+						<input
+							type="checkbox"
+							checked={allowSubmissions}
+							onChange={(e) => {
+								setAllowSubmissions(e.target.checked);
+							}}
+						/>
+						Allow Submissions
 					</label>
 				</div>
 			</div>

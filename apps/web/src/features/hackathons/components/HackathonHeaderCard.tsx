@@ -5,8 +5,8 @@ import {
   type HackathonTeamDto,
   type UserRole,
 } from "@iot-club/shared";
-import { Calendar, Clock, MapPin, Users } from "lucide-react";
-import { formatDateTime } from "../../../lib/format-date";
+import { Calendar, Check, Info, MapPin, Users } from "lucide-react";
+import { formatDateTime, formatScheduleRange } from "../../../lib/format-date";
 import { formatStatusLabel, statusTone } from "../../../lib/status-tone";
 import {
   Button,
@@ -15,6 +15,54 @@ import {
   StatusBadge,
 } from "../../../components/ui/Primitives";
 import { HackathonMyTeamCard } from "./HackathonMyTeamCard";
+
+type StepperStageKey =
+  | "announced"
+  | "registration_open"
+  | "registration_closed"
+  | "in_progress"
+  | "judging"
+  | "results_published";
+
+const PUBLIC_STAGES: Array<{ key: StepperStageKey; label: string }> = [
+  { key: "announced", label: "Announced" },
+  { key: "registration_open", label: "Registration Open" },
+  { key: "registration_closed", label: "Registration Closed" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "judging", label: "Judging" },
+  { key: "results_published", label: "Results" },
+];
+
+function resolveActiveStepperStage(
+  hackathon: HackathonDto,
+  nowMs: number,
+): StepperStageKey | null {
+  switch (hackathon.status) {
+    case "upcoming":
+      return "announced";
+    case "registration_open": {
+      const regClosesMs = new Date(hackathon.registrationClosesAt).getTime();
+      const startsMs = new Date(hackathon.startsAt).getTime();
+      if (
+        !Number.isNaN(regClosesMs) &&
+        !Number.isNaN(startsMs) &&
+        nowMs > regClosesMs &&
+        nowMs < startsMs
+      ) {
+        return "registration_closed";
+      }
+      return "registration_open";
+    }
+    case "in_progress":
+      return "in_progress";
+    case "judging":
+      return "judging";
+    case "results_published":
+      return "results_published";
+    default:
+      return null;
+  }
+}
 
 const HACKATHON_TRANSITIONS: Record<HackathonStatus, HackathonStatus[]> = {
   draft: ["upcoming", "registration_open", "cancelled", "archived"],
@@ -29,6 +77,7 @@ const HACKATHON_TRANSITIONS: Record<HackathonStatus, HackathonStatus[]> = {
 
 interface HackathonHeaderCardProps {
   hackathon: HackathonDto;
+  compact?: boolean;
   isStaff: boolean;
   userRole: UserRole | undefined;
   deletePending: boolean;
@@ -37,10 +86,84 @@ interface HackathonHeaderCardProps {
   onSelectPhase: (phase: HackathonStatus) => void;
   myTeam: HackathonTeamDto | undefined;
   isRegistrationLocked?: boolean;
+  nowMs?: number;
+}
+
+function AdminHeaderActions({
+  hackathon,
+  userRole,
+  deletePending,
+  onOpenEdit,
+  onOpenDelete,
+  onSelectPhase,
+  compact = false,
+}: {
+  hackathon: HackathonDto;
+  userRole: UserRole | undefined;
+  deletePending: boolean;
+  onOpenEdit: () => void;
+  onOpenDelete: () => void;
+  onSelectPhase: (phase: HackathonStatus) => void;
+  compact?: boolean;
+}) {
+  const transitions = HACKATHON_TRANSITIONS[hackathon.status];
+  return (
+    <div className="flex shrink-0 flex-wrap items-end gap-2">
+      {hackathon.status !== "results_published" &&
+      hackathon.status !== "archived" ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="!h-10 !min-h-10"
+          onClick={onOpenEdit}
+        >
+          Edit Hackathon
+        </Button>
+      ) : null}
+      {userRole === "admin" && hackathon.status === "draft" ? (
+        <Button
+          variant="danger"
+          size="sm"
+          className="!h-10 !min-h-10"
+          loading={deletePending}
+          onClick={onOpenDelete}
+        >
+          Delete Draft
+        </Button>
+      ) : null}
+      <div className={compact ? "w-full sm:w-48" : "w-full sm:w-56"}>
+        <Select
+          label="Status"
+          aria-label="Hackathon status"
+          value={hackathon.status}
+          disabled={transitions.length === 0}
+          className="!h-10 !min-h-10 !py-1.5 text-sm"
+          onChange={(e) => {
+            const val = e.target.value as HackathonStatus;
+            if (val !== hackathon.status) {
+              onSelectPhase(val);
+            }
+          }}
+        >
+          <option value={hackathon.status}>
+            {formatStatusLabel(hackathon.status)}
+          </option>
+          {transitions.map((s) => (
+            <option key={s} value={s}>
+              {hackathon.status === "cancelled" && s === "registration_open"
+                ? "Republish"
+                : formatStatusLabel(s)}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </div>
+  );
 }
 
 export function HackathonHeaderCard({
   hackathon,
+  compact = false,
   isStaff,
   userRole,
   deletePending,
@@ -49,7 +172,53 @@ export function HackathonHeaderCard({
   onSelectPhase,
   myTeam,
   isRegistrationLocked = false,
+  nowMs = Date.now(),
 }: HackathonHeaderCardProps) {
+  const activeStageKey = resolveActiveStepperStage(hackathon, nowMs);
+  const hasPublicStepper = activeStageKey !== null;
+  const scheduleRange = formatScheduleRange(
+    hackathon.startsAt,
+    hackathon.endsAt,
+  );
+
+  if (compact) {
+    return (
+      <>
+        <Card className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-ink-primary">
+              {hackathon.title}
+            </h1>
+            <p className="text-xs text-ink-secondary tabular-nums">
+              Reg. closes {formatDateTime(hackathon.registrationClosesAt)}
+            </p>
+          </div>
+          {isStaff ? (
+            <AdminHeaderActions
+              hackathon={hackathon}
+              userRole={userRole}
+              deletePending={deletePending}
+              onOpenEdit={onOpenEdit}
+              onOpenDelete={onOpenDelete}
+              onSelectPhase={onSelectPhase}
+              compact
+            />
+          ) : null}
+        </Card>
+
+        {myTeam ? (
+          <HackathonMyTeamCard
+            team={myTeam}
+            requiresPayment={hackathon.requiresPayment}
+            postRegistrationMessage={hackathon.postRegistrationMessage}
+            rulesUrl={hackathon.rulesUrl}
+            isRegistrationLocked={isRegistrationLocked}
+          />
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <>
       <Card className="space-y-5">
@@ -62,139 +231,160 @@ export function HackathonHeaderCard({
           />
         ) : null}
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!hasPublicStepper ? (
             <StatusBadge tone={statusTone(hackathon.status)}>
               {formatStatusLabel(hackathon.status)}
             </StatusBadge>
-            <StatusBadge tone="neutral">Hackathon</StatusBadge>
-            <StatusBadge
-              tone={hackathon.eligibility === "open" ? "success" : "info"}
-            >
-              {getEligibilityDisplayLabel(hackathon)}
-            </StatusBadge>
-            {hackathon.requiresPayment && hackathon.feeAmount != null ? (
-              <StatusBadge tone="accent">
-                <span className="tabular-nums">₹{hackathon.feeAmount}</span>
-              </StatusBadge>
-            ) : (
-              <StatusBadge tone="neutral">Free entry</StatusBadge>
-            )}
-          </div>
-
-          {isStaff ? (
-            <div className="flex shrink-0 flex-wrap items-end gap-2">
-              {hackathon.status !== "results_published" &&
-              hackathon.status !== "archived" ? (
-                <Button variant="secondary" size="sm" onClick={onOpenEdit}>
-                  Edit Hackathon
-                </Button>
-              ) : null}
-              {userRole === "admin" && hackathon.status === "draft" ? (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  loading={deletePending}
-                  onClick={onOpenDelete}
-                >
-                  Delete Draft
-                </Button>
-              ) : null}
-              <div className="w-full sm:w-56">
-                <Select
-                  label="Status"
-                  value=""
-                  onChange={(e) => {
-                    const val = e.target.value as HackathonStatus | "";
-                    if (val) onSelectPhase(val);
-                  }}
-                >
-                  <option value="">Change status...</option>
-                  {HACKATHON_TRANSITIONS[hackathon.status].map((s) => (
-                    <option key={s} value={s}>
-                      {hackathon.status === "cancelled" &&
-                      s === "registration_open"
-                        ? "Republish"
-                        : formatStatusLabel(s)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
           ) : null}
+          <StatusBadge
+            tone={hackathon.eligibility === "open" ? "success" : "info"}
+          >
+            {getEligibilityDisplayLabel(hackathon)}
+          </StatusBadge>
+          {hackathon.requiresPayment && hackathon.feeAmount != null ? (
+            <StatusBadge tone="accent">
+              <span className="tabular-nums">₹{hackathon.feeAmount}</span>
+            </StatusBadge>
+          ) : (
+            <StatusBadge tone="neutral">Free entry</StatusBadge>
+          )}
         </div>
 
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
+        <div className="space-y-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-primary sm:text-3xl">
             {hackathon.title}
           </h1>
           <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
             {hackathon.description}
           </p>
           {hackathon.eligibilityNote?.trim() ? (
-            <p className="max-w-3xl whitespace-pre-line rounded-md border border-line bg-subtle px-3 py-2 text-xs text-ink-secondary">
-              <span className="font-semibold text-ink-primary">
-                Eligibility Note:{" "}
-              </span>
-              {hackathon.eligibilityNote.trim()}
-            </p>
+            <div className="flex items-start gap-2.5 rounded-md border border-line bg-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
+              <p className="whitespace-pre-line leading-relaxed">
+                <span className="font-semibold text-ink-primary">
+                  Eligibility:{" "}
+                </span>
+                {hackathon.eligibilityNote.trim()}
+              </p>
+            </div>
           ) : null}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex items-start gap-2.5">
-            <Calendar
-              className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-medium text-ink-primary">Schedule</p>
-              <p className="text-xs text-ink-secondary tabular-nums">
-                <span className="whitespace-nowrap">
-                  {formatDateTime(hackathon.startsAt)}
-                </span>{" "}
-                &ndash;{" "}
-                <span className="whitespace-nowrap">
-                  {formatDateTime(hackathon.submissionDeadline)}
-                </span>
+        {(() => {
+          const activeIdx = activeStageKey
+            ? PUBLIC_STAGES.findIndex((s) => s.key === activeStageKey)
+            : -1;
+          if (activeIdx === -1) return null;
+          return (
+            <nav
+              aria-label="Hackathon stage progress"
+              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-subtle/60 p-2"
+            >
+              {PUBLIC_STAGES.map((stage, idx) => {
+                const isDone = idx < activeIdx;
+                const isCurrent = idx === activeIdx;
+                return (
+                  <div
+                    key={stage.key}
+                    className="flex items-center gap-1.5"
+                  >
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
+                        isCurrent
+                          ? "border border-accent bg-accent-soft font-semibold text-accent-text"
+                          : isDone
+                            ? "font-medium text-ink-secondary"
+                            : "text-ink-muted"
+                      }`}
+                    >
+                      {isDone ? (
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isCurrent ? "bg-accent" : "bg-ink-muted/50"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {stage.label}
+                    </span>
+                    {idx < PUBLIC_STAGES.length - 1 ? (
+                      <span
+                        className="text-xs text-ink-muted/50"
+                        aria-hidden="true"
+                      >
+                        &rsaquo;
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </nav>
+          );
+        })()}
+
+        <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex items-start gap-3 rounded-md border border-line/60 bg-subtle/40 p-3">
+            <div className="rounded-md border border-line bg-surface p-2 text-ink-secondary">
+              <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Schedule
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-primary tabular-nums">
+                {scheduleRange.primary}
+              </p>
+              {scheduleRange.secondary ? (
+                <p className="text-[11px] text-ink-secondary tabular-nums">
+                  {scheduleRange.secondary}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-md border border-line/60 bg-subtle/40 p-3">
+            <div className="rounded-md border border-line bg-surface p-2 text-ink-secondary">
+              <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Reg. Closes
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-primary tabular-nums">
+                {formatDateTime(hackathon.registrationClosesAt)}
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5">
-            <Clock
-              className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-medium text-ink-primary">Registration Opens</p>
-              <p className="whitespace-nowrap text-xs text-ink-secondary tabular-nums">
-                {formatDateTime(hackathon.registrationOpensAt)}
-              </p>
+          <div className="flex items-start gap-3 rounded-md border border-line/60 bg-subtle/40 p-3">
+            <div className="rounded-md border border-line bg-surface p-2 text-ink-secondary">
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
             </div>
-          </div>
-
-          <div className="flex items-start gap-2.5">
-            <MapPin
-              className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-medium text-ink-primary">Location</p>
-              <p className="text-xs text-ink-secondary">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Location
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-primary">
                 {hackathon.venue || "TBA"}
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5">
-            <Users
-              className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-medium text-ink-primary">Team Size</p>
-              <p className="text-xs text-ink-secondary tabular-nums">
+          <div className="flex items-start gap-3 rounded-md border border-line/60 bg-subtle/40 p-3">
+            <div className="rounded-md border border-line bg-surface p-2 text-ink-secondary">
+              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                Team Size
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-primary tabular-nums">
                 {hackathon.minTeamSize}&ndash;{hackathon.maxTeamSize} members
               </p>
             </div>

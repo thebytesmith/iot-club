@@ -156,7 +156,7 @@ export function PublicEventsPage() {
       ) : (
         <div className="brutal-grid">
           {eventsQuery.data.map((event) => (
-            <article key={event.id} className="brutal-card">
+            <article key={event.id} className="brutal-card brutal-card--interactive">
               <div className="space-y-3">
                 <EventBannerMedia event={event} variant="portal" />
 

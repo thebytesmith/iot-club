@@ -109,6 +109,7 @@ export async function createEvent(
           ...(input.eligibilityNote
             ? { eligibilityNote: input.eligibilityNote }
             : {}),
+          allowedColleges: input.allowedColleges ?? [],
           allowedDepartments: input.allowedDepartments ?? [],
           attendancePoints: input.attendancePoints,
           requiresPayment: input.requiresPayment,

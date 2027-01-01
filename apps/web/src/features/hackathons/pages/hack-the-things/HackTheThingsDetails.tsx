@@ -63,9 +63,8 @@ export function HackTheThingsDetails({
                     <strong className="htt-card__title">Eligibility:</strong>{" "}
                     {getEligibilityDisplayLabel(hackathon)}
                     {hackathon.eligibilityNote?.trim()
-                      ? ` — ${hackathon.eligibilityNote.trim().replace(/\.+$/, "")}`
+                      ? ` — ${hackathon.eligibilityNote.trim().replace(/[.,;:!?]+$/, "")}`
                       : ""}
-                    .
                   </span>
                 </li>
                 {hackathon.submissionRequirements ? (

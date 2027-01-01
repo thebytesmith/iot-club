@@ -113,7 +113,7 @@ describe("AuthLayout and Unified Tabbed AuthPage", () => {
         screen.getByRole("heading", { name: c.heading }),
       ).toBeInTheDocument();
       expect(
-        screen.getByText("IoT Club - School Of Instrumentation"),
+        screen.getByText("IoT Club - School of Instrumentation"),
       ).toBeInTheDocument();
       view.unmount();
     }

@@ -78,6 +78,7 @@ export async function uploadHackathonTeamPaymentScreenshot(
     const duplicateUtr = await HackathonTeamModel.findOne({
       hackathonId: hackathon._id,
       _id: { $ne: team._id },
+      status: { $in: ["forming", "registered"] },
       utrNumber: trimmedUtr,
       paymentStatus: {
         $in: ["awaiting_screenshot", "pending_verification", "confirmed"],

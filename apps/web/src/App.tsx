@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -14,11 +14,16 @@ import {
   PERSONAL_EVENT_ACTIVITY_ROLES,
   type UserRole,
 } from "@iot-club/shared";
-import { AppShell } from "./components/layout/AppShell";
+import { getDefaultDashboardPath } from "./components/layout/app-nav-config";
 import { ScrollToTop } from "./components/layout/ScrollToTop";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { LoadingSkeleton } from "./components/ui/Primitives";
 import { ToastProvider } from "./components/ui/Toast";
+import {
+  ProgressFallback,
+  TopProgressBar,
+} from "./components/ui/TopProgressBar";
+import { topProgress } from "./lib/topProgress";
 import { AuthLayout } from "./features/auth/AuthLayout";
 import { MaintenanceGate } from "./features/portal/MaintenanceGate";
 import { AuthProvider } from "./lib/auth-context";
@@ -98,6 +103,12 @@ const HackTheThingsPage = lazy(() =>
   import("./features/hackathons/pages/hack-the-things/HackTheThingsPage").then(
     (m) => ({ default: m.HackTheThingsPage }),
   ),
+);
+import { AppShell } from "./components/layout/AppShell";
+const MemberDashboardPage = lazy(() =>
+  import("./features/hackathons/MemberDashboardPage").then((m) => ({
+    default: m.MemberDashboardPage,
+  })),
 );
 const ParticipantDashboardPage = lazy(() =>
   import("./features/hackathons/ParticipantDashboardPage").then((m) => ({
@@ -208,16 +219,7 @@ function ProtectedRoute({
     );
   }
   if (roles && !roles.includes(user.role)) {
-    return (
-      <Navigate
-        to={
-          user.role === "participant"
-            ? "/dashboard/participant"
-            : "/dashboard/events"
-        }
-        replace
-      />
-    );
+    return <Navigate to={getDefaultDashboardPath(user.role)} replace />;
   }
   return <>{children}</>;
 }
@@ -230,16 +232,7 @@ function DashboardIndexRedirect() {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  return (
-    <Navigate
-      to={
-        user.role === "participant"
-          ? "/dashboard/participant"
-          : "/dashboard/events"
-      }
-      replace
-    />
-  );
+  return <Navigate to={getDefaultDashboardPath(user.role)} replace />;
 }
 
 function AppShellLayout() {
@@ -252,7 +245,13 @@ function AppShellLayout() {
 
 function AppRoutes() {
   return (
-    <Suspense fallback={<LoadingSkeleton rows={4} />}>
+    <Suspense
+      fallback={
+        <ProgressFallback>
+          <LoadingSkeleton rows={4} />
+        </ProgressFallback>
+      }
+    >
       <MaintenanceGate>
       <Routes>
       {/* Public Pixel-Art / Neo-Brutalist Portal */}
@@ -302,6 +301,14 @@ function AppRoutes() {
         }
       >
         <Route index element={<DashboardIndexRedirect />} />
+        <Route
+          path="member"
+          element={
+            <ProtectedRoute roles={["member"]}>
+              <MemberDashboardPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="participant" element={<ParticipantDashboardPage />} />
         <Route path="events" element={<EventsListPage />} />
         <Route path="events/:id" element={<EventDetailPage />} />
@@ -439,12 +446,36 @@ function AppRoutes() {
   );
 }
 
+function RouteProgressTracker() {
+  const { pathname } = useLocation();
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return undefined;
+    }
+    topProgress.start();
+    const rafId = window.requestAnimationFrame(() => {
+      topProgress.done();
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      topProgress.done();
+    };
+  }, [pathname]);
+
+  return null;
+}
+
 export function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <BrowserRouter>
+            <TopProgressBar />
+            <RouteProgressTracker />
             <ScrollToTop />
             <ToastProvider>
               <AuthProvider>

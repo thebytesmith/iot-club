@@ -8,7 +8,7 @@ import {
   type PointTransactionDto,
   type UserBadgeDto,
 } from "@iot-club/shared";
-import { Award, Download, Plus } from "lucide-react";
+import { Award, Download, History, Plus } from "lucide-react";
 import {
   apiRequest,
   downloadCsvFile,
@@ -23,7 +23,6 @@ import {
   EmptyState,
   ErrorBanner,
   LoadingSkeleton,
-  Select,
   StatusBadge,
 } from "../../components/ui/Primitives";
 import { LeaderboardTable } from "./components/LeaderboardTable";
@@ -185,17 +184,38 @@ export function PointsLeaderboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
             Points, Badges &amp; Leaderboard
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Immutable contribution ledger and active-term member standings.
+            Track your points, earned badges, and club standings.
           </p>
         </div>
-        {isStaff ? (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            htmlFor="points-time-range"
+            className="whitespace-nowrap text-sm font-medium text-ink-secondary"
+          >
+            Time Range
+          </label>
+          <select
+            id="points-time-range"
+            value={range}
+            onChange={(e) => {
+              setRange(e.target.value as DateRangePreset);
+            }}
+            className="dash-select ui-select min-h-10 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-primary transition-colors duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+          >
+            {DATE_RANGE_PRESETS.map((preset) => (
+              <option key={preset} value={preset}>
+                {RANGE_LABELS[preset]}
+              </option>
+            ))}
+          </select>
+          {isStaff ? (
+            <>
             <Button
               variant="secondary"
               size="sm"
@@ -238,8 +258,9 @@ export function PointsLeaderboardPage() {
             >
               Adjust Points
             </Button>
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
 
       {exportError ? (
@@ -248,24 +269,6 @@ export function PointsLeaderboardPage() {
           requestId={exportError.requestId}
         />
       ) : null}
-
-      <Card className="p-4">
-        <div className="max-w-xs">
-          <Select
-            label="Time Range"
-            value={range}
-            onChange={(e) => {
-              setRange(e.target.value as DateRangePreset);
-            }}
-          >
-            {DATE_RANGE_PRESETS.map((preset) => (
-              <option key={preset} value={preset}>
-                {RANGE_LABELS[preset]}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </Card>
 
       <div
         className={
@@ -285,14 +288,21 @@ export function PointsLeaderboardPage() {
         />
 
         {!isStaff ? (
-          <Card className="space-y-4">
-            <h2 className="text-base font-semibold text-ink-primary">
-              My Badges
-            </h2>
+          <Card className="flex flex-col space-y-4">
+            <div className="flex items-center gap-2">
+              <Award
+                className="h-5 w-5 text-accent-text"
+                aria-hidden="true"
+              />
+              <h2 className="text-base font-semibold text-ink-primary">
+                My Badges
+              </h2>
+            </div>
             {myBadgesQuery.isLoading ? (
               <LoadingSkeleton rows={2} />
             ) : !myBadgesQuery.data || myBadgesQuery.data.length === 0 ? (
               <EmptyState
+                icon={Award}
                 title="No badges earned"
                 description="Earned achievement badges will appear here."
               />
@@ -309,7 +319,7 @@ export function PointsLeaderboardPage() {
                       </span>
                       {ub.badge && ub.badge.bonusPoints > 0 ? (
                         <StatusBadge tone="accent">
-                          <span className="tabular-nums">
+                          <span className="normal-case tabular-nums">
                             +{ub.badge.bonusPoints} pts
                           </span>
                         </StatusBadge>
@@ -329,9 +339,15 @@ export function PointsLeaderboardPage() {
       {!isStaff ? (
         <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-ink-primary">
-              My Point Ledger
-            </h2>
+            <div className="flex items-center gap-2">
+              <History
+                className="h-5 w-5 text-accent-text"
+                aria-hidden="true"
+              />
+              <h2 className="text-base font-semibold text-ink-primary">
+                My Point Ledger
+              </h2>
+            </div>
             {myPointsQuery.data ? (
               <div className="flex items-center gap-3 text-xs text-ink-secondary tabular-nums">
                 <span>
@@ -354,11 +370,12 @@ export function PointsLeaderboardPage() {
           ) : !myPointsQuery.data ||
             myPointsQuery.data.transactions.length === 0 ? (
             <EmptyState
+              icon={History}
               title="No point transactions yet"
-              description="Your immutable point awards and reversals will appear here."
+              description="Your point history and event awards will appear here."
             />
           ) : (
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-black/15 dark:divide-white/15">
               {myPointsQuery.data.transactions.map((tx) => (
                 <div
                   key={tx.id}

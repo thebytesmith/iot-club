@@ -306,9 +306,14 @@ export function EventDetailMetadataCard({
                 {event.eligibilityNote}
               </p>
             ) : null}
+            {event.allowedColleges && event.allowedColleges.length > 0 ? (
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Colleges: {event.allowedColleges.join("; ")}
+              </p>
+            ) : null}
             {event.allowedDepartments && event.allowedDepartments.length > 0 ? (
               <p className="mt-0.5 text-xs text-ink-muted">
-                Departments: {event.allowedDepartments.join(", ")}
+                Departments: {event.allowedDepartments.join("; ")}
               </p>
             ) : null}
           </div>

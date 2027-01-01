@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { Lock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Lock } from "lucide-react";
 import {
 	formatHackathonProjectType,
+	getEligibilityDisplayLabel,
 	HACKATHON_PROJECT_TYPES,
 	hasSpecificEligibility,
 	UPI_REFERENCE_ERROR,
@@ -16,6 +17,7 @@ import {
 } from "@iot-club/shared";
 import { formatDateTime } from "../../../lib/format-date";
 import { CopyButton } from "../../../components/ui/CopyButton";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import {
 	EligibilityBanner,
 	EligibilityConfirmBox,
@@ -23,6 +25,7 @@ import {
 import {
 	Button,
 	Card,
+	Checkbox,
 	Input,
 	Select,
 	StatusBadge,
@@ -31,6 +34,7 @@ import {
 	HackathonLeaderSection,
 	HackathonRosterEditor,
 	buildLeaderFormState,
+	getHackathonFinalizationBlockers,
 	isLeaderFormValid,
 	isRosterRowsValid,
 	toHackathonLeaderInput,
@@ -38,12 +42,17 @@ import {
 	type LeaderFormState,
 	type RosterFormRow,
 } from "./HackathonRosterEditor";
+import { HackathonMyTeamCard } from "./HackathonMyTeamCard";
 import {
 	HackathonTeamRosterList,
 	TeamScreenshotPicker,
 } from "./HackathonTeamRoster";
 
+const EMPTY_STRINGS: string[] = [];
+
 export function HackathonTeamsPanel({
+	mode = "all",
+	showEligibilityBanner = true,
 	hackathonStatus,
 	registrationOpensAt,
 	registrationClosesAt,
@@ -52,12 +61,15 @@ export function HackathonTeamsPanel({
 	eligibility = "open",
 	eligibilityLabel,
 	eligibilityNote,
-	allowedDepartments = [],
+	allowedColleges = EMPTY_STRINGS,
+	allowedDepartments = EMPTY_STRINGS,
 	eligibilityConfirmed = false,
 	setEligibilityConfirmed,
 	tracks,
 	requiresPayment,
 	feeAmount,
+	postRegistrationMessage,
+	rulesUrl,
 	upiId,
 	bankingName,
 	paymentQrUrl,
@@ -101,9 +113,14 @@ export function HackathonTeamsPanel({
 	checkingInMemberId,
 	onCreateTeam,
 	onUpdateTeam,
+	onAdminUpdateTeam,
+	onCancelTeam,
+	onDeleteTeam,
 	onRegisterTeam,
 	onCheckInMember,
 }: {
+	mode?: "all" | "my-team" | "teams-list";
+	showEligibilityBanner?: boolean;
 	hackathonStatus: HackathonStatus;
 	registrationOpensAt?: string | undefined;
 	registrationClosesAt?: string | undefined;
@@ -112,12 +129,15 @@ export function HackathonTeamsPanel({
 	eligibility?: HackathonEligibility;
 	eligibilityLabel?: string | undefined;
 	eligibilityNote?: string | undefined;
+	allowedColleges?: string[] | undefined;
 	allowedDepartments?: string[] | undefined;
 	eligibilityConfirmed?: boolean;
 	setEligibilityConfirmed?: (v: boolean) => void;
 	tracks: string[];
 	requiresPayment: boolean;
 	feeAmount?: number | undefined;
+	postRegistrationMessage?: string | undefined;
+	rulesUrl?: string | undefined;
 	upiId?: string | undefined;
 	bankingName?: string | undefined;
 	paymentQrUrl?: string | undefined;
@@ -168,7 +188,18 @@ export function HackathonTeamsPanel({
 		needsPowerSocket: boolean;
 		leader?: HackathonLeaderInput;
 		roster: HackathonTeammateInput[];
-	}) => void;
+	}) => unknown;
+	onAdminUpdateTeam?: (payload: {
+		teamId: string;
+		name: string;
+		track: string;
+		projectType: HackathonProjectType | "";
+		needsPowerSocket: boolean;
+		leader?: HackathonLeaderInput;
+		roster: HackathonTeammateInput[];
+	}) => unknown;
+	onCancelTeam?: (teamId: string) => void;
+	onDeleteTeam?: (teamId: string) => void;
 	onRegisterTeam: (teamId: string) => void;
 	onCheckInMember: (
 		teamId: string,
@@ -186,15 +217,22 @@ export function HackathonTeamsPanel({
 	const isRegistrationOpen =
 		hackathonStatus === "registration_open" && !notOpenedYet && !isPastDeadline;
 	const isPaymentConfirmed = myTeam?.paymentStatus === "confirmed";
-	const isTeamEditLocked = !isRegistrationOpen || isPaymentConfirmed;
+	const isFinalizedLocked =
+		myTeam?.status === "registered" &&
+		myTeam.paymentStatus !== "rejected" &&
+		myTeam.paymentStatus !== "flagged_hold";
+	const isTeamEditLocked = !isRegistrationOpen || isFinalizedLocked;
 
 	const eligibilityItem = {
 		eligibility,
 		eligibilityLabel,
 		eligibilityNote,
+		allowedColleges,
 		allowedDepartments,
 	};
 	const needsEligibilityConfirm = hasSpecificEligibility(eligibilityItem);
+	const lockedCollege =
+		allowedColleges.length === 1 ? (allowedColleges[0] ?? "") : "";
 	const lockedDepartment =
 		allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "";
 
@@ -207,9 +245,75 @@ export function HackathonTeamsPanel({
 		myTeam?.needsPowerSocket ?? false,
 	);
 	const [editLeader, setEditLeader] = useState<LeaderFormState>(() =>
-		buildLeaderFormState(profileUser, undefined, allowedDepartments),
+		buildLeaderFormState(
+			profileUser,
+			undefined,
+			allowedDepartments,
+			allowedColleges,
+		),
 	);
 	const [editRosterRows, setEditRosterRows] = useState<RosterFormRow[]>([]);
+	const [adminEditTeam, setAdminEditTeam] = useState<HackathonTeamDto | null>(
+		null,
+	);
+	const [pendingAdminAction, setPendingAdminAction] = useState<{
+		type: "cancel" | "delete";
+		team: HackathonTeamDto;
+	} | null>(null);
+	const adminEditRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		if (!adminEditTeam) return;
+		if (typeof adminEditRef.current?.scrollIntoView === "function") {
+			adminEditRef.current.scrollIntoView({
+				behavior: "smooth",
+				block: "start",
+			});
+		} else if (typeof window.scrollTo === "function") {
+			window.scrollTo({ top: 0, behavior: "smooth" });
+		}
+	}, [adminEditTeam?.id]);
+	const [adminEditName, setAdminEditName] = useState("");
+	const [adminEditTrack, setAdminEditTrack] = useState("");
+	const [adminEditProjectType, setAdminEditProjectType] = useState<
+		HackathonProjectType | ""
+	>("");
+	const [adminEditNeedsPower, setAdminEditNeedsPower] = useState(false);
+	const [adminEditLeader, setAdminEditLeader] = useState<LeaderFormState>(() =>
+		buildLeaderFormState(null),
+	);
+	const [adminEditRoster, setAdminEditRoster] = useState<RosterFormRow[]>([]);
+
+	const startAdminEdit = (team: HackathonTeamDto) => {
+		setAdminEditTeam(team);
+		setAdminEditName(team.name);
+		setAdminEditTrack(team.track);
+		setAdminEditProjectType(team.projectType ?? "");
+		setAdminEditNeedsPower(team.needsPowerSocket);
+		const existingLeader = team.roster.find((m) => m.role === "leader");
+		setAdminEditLeader(
+			buildLeaderFormState(
+				null,
+				existingLeader,
+				allowedDepartments,
+				allowedColleges,
+			),
+		);
+		setAdminEditRoster(
+			team.roster
+				.filter((m) => m.role !== "leader")
+				.map((m) => ({
+					fullName: m.fullName,
+					enrollmentNumber: m.enrollmentNumber ?? "",
+					email: m.email ?? "",
+					phone: m.phone ?? "",
+					college: lockedCollege || (m.college ?? ""),
+					department: lockedDepartment || (m.department ?? ""),
+					branch: m.branch ?? "",
+					year: m.year != null ? String(m.year) : "",
+				})),
+		);
+	};
 
 	useEffect(() => {
 		if (!myTeam) return;
@@ -219,7 +323,12 @@ export function HackathonTeamsPanel({
 		setEditNeedsPower(myTeam.needsPowerSocket);
 		const existingLeader = myTeam.roster.find((m) => m.role === "leader");
 		setEditLeader(
-			buildLeaderFormState(profileUser, existingLeader, allowedDepartments),
+			buildLeaderFormState(
+				profileUser,
+				existingLeader,
+				allowedDepartments,
+				allowedColleges,
+			),
 		);
 		setEditRosterRows(
 			myTeam.roster
@@ -229,12 +338,71 @@ export function HackathonTeamsPanel({
 					enrollmentNumber: m.enrollmentNumber ?? "",
 					email: m.email ?? "",
 					phone: m.phone ?? "",
-					college: m.college ?? "",
-					branch: lockedDepartment || (m.branch ?? ""),
+					college: lockedCollege || (m.college ?? ""),
+					department: lockedDepartment || (m.department ?? ""),
+					branch: m.branch ?? "",
 					year: m.year != null ? String(m.year) : "",
 				})),
 		);
-	}, [myTeam, profileUser, allowedDepartments, lockedDepartment]);
+	}, [
+		myTeam,
+		profileUser,
+		allowedColleges,
+		allowedDepartments,
+		lockedCollege,
+		lockedDepartment,
+	]);
+
+	const [teamStep, setTeamStep] = useState<1 | 2>(1);
+	const [advancingToPayment, setAdvancingToPayment] = useState(false);
+
+	useEffect(() => {
+		setTeamStep(1);
+	}, [myTeam?.id, requiresPayment]);
+
+	const step1RosterBlockers = myTeam
+		? getHackathonFinalizationBlockers({
+				teamName: editName,
+				track: editTrack,
+				minTeamSize,
+				maxTeamSize,
+				eligibility,
+				allowedColleges,
+				allowedDepartments,
+				leader: editLeader,
+				rows: editRosterRows,
+				needsEligibilityConfirm: false,
+				eligibilityConfirmed: true,
+				requiresPayment: false,
+				nonRefundableAccepted: true,
+				utrNumber: "",
+				hasScreenshot: true,
+			})
+		: [];
+
+	const finalizationBlockers = myTeam
+		? getHackathonFinalizationBlockers({
+				teamName: editName,
+				track: editTrack,
+				minTeamSize,
+				maxTeamSize,
+				eligibility,
+				allowedColleges,
+				allowedDepartments,
+				leader: editLeader,
+				rows: editRosterRows,
+				needsEligibilityConfirm,
+				eligibilityConfirmed,
+				requiresPayment,
+				nonRefundableAccepted,
+				utrNumber,
+				hasScreenshot: Boolean(screenshotFile || myTeam.paymentScreenshotUrl),
+			})
+		: [];
+
+	const step2PaymentBlockers = finalizationBlockers.filter(
+		(b) => !step1RosterBlockers.includes(b),
+	);
 
 	const isUtrValid = UPI_REFERENCE_REGEX.test(utrNumber.trim());
 	const utrError =
@@ -248,23 +416,31 @@ export function HackathonTeamsPanel({
 		? UPI_REFERENCE_ERROR
 		: undefined;
 
+	const showMyTeam = mode === "all" || mode === "my-team";
+	const showTeamsList = mode === "all" || mode === "teams-list";
+
 	return (
 		<Card className="space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2 className="text-base font-semibold text-ink-primary">Teams</h2>
-				{notOpenedYet && registrationOpensAt ? (
-					<StatusBadge tone="info">
-						Opens {formatDateTime(registrationOpensAt)}
-					</StatusBadge>
-				) : null}
-			</div>
-			{currentUserId &&
+			{showMyTeam || !isAdmin ? (
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h2 className="text-base font-semibold text-ink-primary">
+						{mode === "my-team" ? "My Team" : "Teams"}
+					</h2>
+					{notOpenedYet && registrationOpensAt ? (
+						<StatusBadge tone="info">
+							Opens {formatDateTime(registrationOpensAt)}
+						</StatusBadge>
+					) : null}
+				</div>
+			) : null}
+			{showMyTeam &&
+			currentUserId &&
 			isRegistrationOpen &&
 			!myTeam &&
 			!isJudge &&
 			!isAdmin ? (
 				<div className="space-y-3 rounded-md border border-line bg-subtle p-3">
-					{needsEligibilityConfirm ? (
+					{showEligibilityBanner && needsEligibilityConfirm ? (
 						<EligibilityBanner item={eligibilityItem} />
 					) : null}
 					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -315,23 +491,20 @@ export function HackathonTeamsPanel({
 								</option>
 							))}
 						</Select>
-						<label className="flex min-h-11 items-end gap-2 pb-2 text-sm text-ink-primary">
-							<input
-								type="checkbox"
-								className="h-4 w-4"
+						<div className="flex min-h-11 items-center pt-5">
+							<Checkbox
+								label="Needs Power Socket"
 								checked={needsPowerSocket}
-								onChange={(e) => {
-									setNeedsPowerSocket(e.target.checked);
-								}}
+								onChange={setNeedsPowerSocket}
 							/>
-							Needs Power Socket
-						</label>
+						</div>
 					</div>
 					<HackathonLeaderSection
 						leader={leaderForm}
 						onChange={setLeaderForm}
 						profileUser={profileUser}
 						eligibility={eligibility}
+						allowedColleges={allowedColleges}
 						allowedDepartments={allowedDepartments}
 					/>
 					<HackathonRosterEditor
@@ -340,6 +513,7 @@ export function HackathonTeamsPanel({
 						minTeamSize={minTeamSize}
 						maxTeamSize={maxTeamSize}
 						eligibility={eligibility}
+						allowedColleges={allowedColleges}
 						allowedDepartments={allowedDepartments}
 					/>
 					<Button
@@ -347,250 +521,470 @@ export function HackathonTeamsPanel({
 						disabled={
 							teamName.trim().length < 2 ||
 							!teamTrack.trim() ||
-							!isLeaderFormValid(leaderForm, eligibility, allowedDepartments) ||
-							!isRosterRowsValid(rosterRows, eligibility, allowedDepartments)
+							!isLeaderFormValid(
+								leaderForm,
+								eligibility,
+								allowedDepartments,
+								allowedColleges,
+								false,
+							) ||
+							!isRosterRowsValid(
+								rosterRows,
+								eligibility,
+								allowedDepartments,
+								allowedColleges,
+								false,
+							)
 						}
 						loading={creatingTeam}
 						onClick={onCreateTeam}
 					>
-						Create Team
+						Save Draft Team
 					</Button>
 				</div>
 			) : null}
 
-			{myTeam && isMyTeamLeader && isTeamEditLocked ? (
+			{showMyTeam &&
+			myTeam &&
+			(myTeam.status === "registered" || !isMyTeamLeader || isTeamEditLocked) ? (
+				<HackathonMyTeamCard
+					team={myTeam}
+					requiresPayment={requiresPayment}
+					postRegistrationMessage={postRegistrationMessage}
+					rulesUrl={rulesUrl}
+					isRegistrationLocked={!isRegistrationOpen}
+				/>
+			) : null}
+
+			{showMyTeam && myTeam && isMyTeamLeader && isTeamEditLocked ? (
 				<div className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2.5 text-xs text-ink-secondary">
 					<Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
 					<span>
 						{isPaymentConfirmed
-							? "Team details cannot be edited after payment is confirmed."
-							: "Registration is closed. Team details can no longer be edited."}
+							? "Team details are locked after payment confirmation. Need a roster change? Contact an organizer."
+							: myTeam.status === "registered"
+								? "Team details are locked after finalization. Edits are only re-enabled if payment is rejected or placed on hold. Need a roster change? Contact an organizer."
+								: "Registration is closed. Team details can no longer be edited."}
 					</span>
 				</div>
 			) : null}
 
-			{myTeam && isMyTeamLeader && !isTeamEditLocked ? (
-				<div className="space-y-4 rounded-md border border-line bg-subtle p-4">
-					{needsEligibilityConfirm ? (
-						<EligibilityBanner item={eligibilityItem} />
-					) : null}
-					<div className="space-y-3">
-						<p className="text-sm font-semibold text-ink-primary">
-							Edit Team Details &amp; Roster
-						</p>
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-							<Input
-								label="Team Name *"
-								value={editName}
-								onChange={(e) => {
-									setEditName(e.target.value);
+			{showMyTeam && myTeam && isMyTeamLeader && !isTeamEditLocked ? (
+				<div className="space-y-5">
+					{requiresPayment && myTeam.status === "forming" ? (
+						<div
+							aria-label="Registration steps"
+							className="flex flex-wrap items-center gap-2 border-b border-line pb-3 text-xs"
+						>
+							<button
+								type="button"
+								onClick={() => {
+									setTeamStep(1);
 								}}
-							/>
-							{tracks.length > 0 ? (
-								<Select
-									label="Track *"
-									value={editTrack}
+								className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
+									teamStep === 1
+										? "border border-accent bg-accent-soft text-accent-text"
+										: "border border-line bg-subtle text-ink-secondary hover:text-ink-primary"
+								}`}
+							>
+								<span>1. Team &amp; Roster</span>
+							</button>
+							<ArrowRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+							<span
+								className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium ${
+									teamStep === 2
+										? "border border-accent bg-accent-soft text-accent-text"
+										: "border border-line bg-subtle text-ink-muted"
+								}`}
+							>
+								<span>2. Payment &amp; Finalize</span>
+							</span>
+						</div>
+					) : null}
+
+					{!requiresPayment || myTeam.status !== "forming" || teamStep === 1 ? (
+						<div className="space-y-4">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<Input
+									label="Team Name *"
+									value={editName}
 									onChange={(e) => {
-										setEditTrack(e.target.value);
+										setEditName(e.target.value);
+									}}
+								/>
+								{tracks.length > 0 ? (
+									<Select
+										label="Track *"
+										value={editTrack}
+										onChange={(e) => {
+											setEditTrack(e.target.value);
+										}}
+									>
+										<option value="">Select track...</option>
+										{tracks.map((t) => (
+											<option key={t} value={t}>
+												{t}
+											</option>
+										))}
+									</Select>
+								) : (
+									<Input
+										label="Track *"
+										value={editTrack}
+										onChange={(e) => {
+											setEditTrack(e.target.value);
+										}}
+									/>
+								)}
+								<Select
+									label="Project Type"
+									value={editProjectType}
+									onChange={(e) => {
+										setEditProjectType(
+											e.target.value as HackathonProjectType | "",
+										);
 									}}
 								>
-									<option value="">Select track...</option>
-									{tracks.map((t) => (
-										<option key={t} value={t}>
-											{t}
+									<option value="">Select type...</option>
+									{HACKATHON_PROJECT_TYPES.map((pt) => (
+										<option key={pt} value={pt}>
+											{formatHackathonProjectType(pt)}
 										</option>
 									))}
 								</Select>
-							) : (
-								<Input
-									label="Track *"
-									value={editTrack}
-									onChange={(e) => {
-										setEditTrack(e.target.value);
-									}}
-								/>
-							)}
-							<Select
-								label="Project Type"
-								value={editProjectType}
-								onChange={(e) => {
-									setEditProjectType(
-										e.target.value as HackathonProjectType | "",
-									);
-								}}
-							>
-								<option value="">Select type...</option>
-								{HACKATHON_PROJECT_TYPES.map((pt) => (
-									<option key={pt} value={pt}>
-										{formatHackathonProjectType(pt)}
-									</option>
-								))}
-							</Select>
-							<label className="flex min-h-11 items-end gap-2 pb-2 text-sm text-ink-primary">
-								<input
-									type="checkbox"
-									className="h-4 w-4"
-									checked={editNeedsPower}
-									onChange={(e) => {
-										setEditNeedsPower(e.target.checked);
-									}}
-								/>
-								Needs Power Socket
-							</label>
+								<label className="flex min-h-11 cursor-pointer items-center gap-2.5 pt-5 text-sm text-ink-primary select-none">
+									<span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+										<input
+											type="checkbox"
+											className="peer sr-only"
+											checked={editNeedsPower}
+											onChange={(e) => {
+												setEditNeedsPower(e.target.checked);
+											}}
+										/>
+										<span className="flex h-4 w-4 items-center justify-center rounded border border-line bg-surface transition-colors peer-checked:border-line peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+											{editNeedsPower ? (
+												<Check
+													className="h-3 w-3 stroke-[2.5] text-ink-inverse"
+													aria-hidden="true"
+												/>
+											) : null}
+										</span>
+									</span>
+									Needs Power Socket
+								</label>
+							</div>
+							<HackathonLeaderSection
+								leader={editLeader}
+								onChange={setEditLeader}
+								profileUser={profileUser}
+								eligibility={eligibility}
+								allowedColleges={allowedColleges}
+								allowedDepartments={allowedDepartments}
+							/>
+							<HackathonRosterEditor
+								rows={editRosterRows}
+								onChange={setEditRosterRows}
+								minTeamSize={minTeamSize}
+								maxTeamSize={maxTeamSize}
+								eligibility={eligibility}
+								allowedColleges={allowedColleges}
+								allowedDepartments={allowedDepartments}
+							/>
+
+							{step1RosterBlockers.length > 0 ? (
+								<div className="rounded-md border border-line bg-subtle p-3 text-xs">
+									<p className="font-semibold text-ink-primary">
+										Complete team details before continuing:
+									</p>
+									<ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-secondary">
+										{step1RosterBlockers.map((blocker) => (
+											<li key={blocker}>{blocker}</li>
+										))}
+									</ul>
+								</div>
+							) : null}
+
+							{!requiresPayment && myTeam.status === "forming" ? (
+								<>
+									{needsEligibilityConfirm && setEligibilityConfirmed ? (
+										<EligibilityConfirmBox
+											item={eligibilityItem}
+											checked={eligibilityConfirmed}
+											onChange={setEligibilityConfirmed}
+											disabled={registeringTeam}
+										/>
+									) : null}
+									<p className="text-xs text-ink-secondary">
+										<span className="font-medium text-ink-primary">Note:</span>{" "}
+										Team details and roster will be locked once you finalize
+										registration.
+									</p>
+								</>
+							) : null}
+
+							<div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+								{onUpdateTeam ? (
+									<Button
+										size="sm"
+										variant="secondary"
+										disabled={
+											editName.trim().length < 2 ||
+											!editTrack.trim() ||
+											!isLeaderFormValid(
+												editLeader,
+												eligibility,
+												allowedDepartments,
+												allowedColleges,
+												myTeam.status === "registered",
+											) ||
+											!isRosterRowsValid(
+												editRosterRows,
+												eligibility,
+												allowedDepartments,
+												allowedColleges,
+												myTeam.status === "registered",
+											)
+										}
+										loading={updatingTeam && !advancingToPayment}
+										onClick={() => {
+											void onUpdateTeam({
+												teamId: myTeam.id,
+												name: editName.trim(),
+												track: editTrack.trim(),
+												projectType: editProjectType,
+												needsPowerSocket: editNeedsPower,
+												leader: toHackathonLeaderInput(
+													editLeader,
+													allowedColleges,
+													allowedDepartments,
+												),
+												roster: toHackathonTeammateInputs(
+													editRosterRows,
+													allowedColleges,
+													allowedDepartments,
+												),
+											});
+										}}
+									>
+										{myTeam.status === "forming"
+											? "Save Draft"
+											: "Save Team Details"}
+									</Button>
+								) : null}
+
+								{requiresPayment && myTeam.status === "forming" ? (
+									<Button
+										size="sm"
+										disabled={
+											step1RosterBlockers.length > 0 ||
+											advancingToPayment ||
+											updatingTeam
+										}
+										loading={advancingToPayment}
+										onClick={async () => {
+											if (!onUpdateTeam) {
+												setTeamStep(2);
+												return;
+											}
+											setAdvancingToPayment(true);
+											try {
+												await onUpdateTeam({
+													teamId: myTeam.id,
+													name: editName.trim(),
+													track: editTrack.trim(),
+													projectType: editProjectType,
+													needsPowerSocket: editNeedsPower,
+													leader: toHackathonLeaderInput(
+														editLeader,
+														allowedColleges,
+														allowedDepartments,
+													),
+													roster: toHackathonTeammateInputs(
+														editRosterRows,
+														allowedColleges,
+														allowedDepartments,
+													),
+												});
+												setTeamStep(2);
+											} finally {
+												setAdvancingToPayment(false);
+											}
+										}}
+									>
+						Save &amp; Continue to Payment <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+									</Button>
+								) : !requiresPayment && myTeam.status === "forming" ? (
+									<Button
+										size="sm"
+										disabled={
+											registeringTeam || finalizationBlockers.length > 0
+										}
+										loading={registeringTeam}
+										onClick={() => {
+											onRegisterTeam(myTeam.id);
+										}}
+									>
+										Finalize Team Registration
+									</Button>
+								) : null}
+							</div>
 						</div>
-						<HackathonLeaderSection
-							leader={editLeader}
-							onChange={setEditLeader}
-							profileUser={profileUser}
-							eligibility={eligibility}
-							allowedDepartments={allowedDepartments}
-						/>
-						<HackathonRosterEditor
-							rows={editRosterRows}
-							onChange={setEditRosterRows}
-							minTeamSize={minTeamSize}
-							maxTeamSize={maxTeamSize}
-							eligibility={eligibility}
-							allowedDepartments={allowedDepartments}
-						/>
-						{onUpdateTeam ? (
-							<Button
-								size="sm"
-								variant="secondary"
-								disabled={
-									editName.trim().length < 2 ||
-									!editTrack.trim() ||
-									!isLeaderFormValid(
-										editLeader,
-										eligibility,
-										allowedDepartments,
-									) ||
-									!isRosterRowsValid(
-										editRosterRows,
-										eligibility,
-										allowedDepartments,
-									)
-								}
-								loading={updatingTeam}
-								onClick={() => {
-									onUpdateTeam({
-										teamId: myTeam.id,
-										name: editName.trim(),
-										track: editTrack.trim(),
-										projectType: editProjectType,
-										needsPowerSocket: editNeedsPower,
-										leader: toHackathonLeaderInput(editLeader),
-										roster: toHackathonTeammateInputs(editRosterRows),
-									});
-								}}
-							>
-								Save Team Details
-							</Button>
-						) : null}
-					</div>
+					) : null}
 				</div>
 			) : null}
 
-			{myTeam &&
+			{showMyTeam &&
+			myTeam &&
 			isMyTeamLeader &&
 			myTeam.status === "forming" &&
+			requiresPayment &&
+			teamStep === 2 &&
 			isRegistrationOpen ? (
-				<div className="space-y-4 rounded-md border border-line bg-subtle p-4">
+				<div className="space-y-4">
+					<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-subtle px-3.5 py-2.5 text-xs">
+						<div className="min-w-0 space-y-0.5">
+							<p className="font-semibold text-ink-primary">
+								{editName} · {editTrack} · {1 + editRosterRows.length}/
+								{maxTeamSize} members
+							</p>
+							<p className="truncate text-ink-secondary">
+								{[
+									editLeader.fullName,
+									...editRosterRows.map((r) => r.fullName),
+								]
+									.filter(Boolean)
+									.join(", ")}
+							</p>
+						</div>
+						<Button
+							size="sm"
+							variant="secondary"
+							onClick={() => {
+								setTeamStep(1);
+							}}
+						>
+							&larr; Edit Team
+						</Button>
+					</div>
+
 					{needsEligibilityConfirm && setEligibilityConfirmed ? (
-						<EligibilityConfirmBox
-							item={eligibilityItem}
+						<Checkbox
+							label={
+								<span className="text-xs">
+									I confirm all team members meet the eligibility criteria (
+									{eligibilityLabel ||
+										getEligibilityDisplayLabel(eligibilityItem)}
+									).
+								</span>
+							}
 							checked={eligibilityConfirmed}
-							onChange={setEligibilityConfirmed}
 							disabled={registeringTeam}
+							onChange={setEligibilityConfirmed}
 						/>
 					) : null}
-					{requiresPayment ? (
-						<div className="space-y-4 rounded-md border border-line bg-surface p-4">
-							<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-								<div className="space-y-1.5 text-xs">
-									<p className="text-sm font-semibold text-ink-primary">
-										Team Payment Details
-										{feeAmount != null ? (
-											<span className="ml-2 font-mono text-accent-text tabular-nums">
-												₹{feeAmount}
-											</span>
-										) : null}
-									</p>
-									<p className="text-ink-secondary">
-										One 12-digit UPI Transaction ID and payment screenshot
-										covers the entire team.
-									</p>
-									{upiId ? (
-										<div className="flex flex-wrap items-center gap-2 pt-1">
-											<span className="text-ink-muted">UPI ID:</span>
-											<span className="font-mono font-medium text-ink-primary">
-												{upiId}
-											</span>
-											<CopyButton value={upiId} label="Copy UPI ID" />
-										</div>
+
+					<div className="space-y-4 rounded-md border border-line bg-surface p-4">
+						<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+							<div className="space-y-1.5 text-xs">
+								<p className="text-sm font-semibold text-ink-primary">
+									Team Payment Details
+									{feeAmount != null ? (
+										<span className="ml-2 font-mono text-accent-text tabular-nums">
+											₹{feeAmount}
+										</span>
 									) : null}
-									{bankingName ? (
-										<p className="text-ink-secondary">
-											<span className="text-ink-muted">Banking Name:</span>{" "}
-											<span className="font-medium text-ink-primary">
-												{bankingName}
-											</span>
-										</p>
-									) : null}
-									{paymentInstructions ? (
-										<p className="whitespace-pre-line text-ink-secondary">
-											{paymentInstructions}
-										</p>
-									) : null}
-								</div>
-								{paymentQrUrl ? (
-									<div className="shrink-0 rounded-md border border-line bg-subtle p-2">
-										<img
-											src={paymentQrUrl}
-											alt="Hackathon payment QR code"
-											className="h-32 w-32 object-contain"
-										/>
+								</p>
+								<p className="text-ink-secondary">
+									One 12-digit UPI Reference Number and payment screenshot
+									covers the entire team.
+								</p>
+								{upiId ? (
+									<div className="flex flex-wrap items-center gap-2 pt-1">
+										<span className="text-ink-muted">UPI ID:</span>
+										<span className="font-mono font-medium text-ink-primary">
+											{upiId}
+										</span>
+										<CopyButton value={upiId} label="Copy UPI ID" />
 									</div>
 								) : null}
+								{bankingName ? (
+									<p className="text-ink-secondary">
+										<span className="text-ink-muted">Banking Name:</span>{" "}
+										<span className="font-medium text-ink-primary">
+											{bankingName}
+										</span>
+									</p>
+								) : null}
+								{paymentInstructions ? (
+									<p className="whitespace-pre-line text-ink-secondary">
+										{paymentInstructions}
+									</p>
+								) : null}
 							</div>
-							<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-								<Input
-									label="UPI Transaction ID"
-									placeholder="Enter 12-digit UPI Transaction ID"
-									maxLength={12}
-									error={utrError}
-									value={utrNumber}
-									onChange={(e) => {
-										setUtrNumber(e.target.value);
-									}}
-								/>
-								<TeamScreenshotPicker
-									fileName={screenshotFile?.name ?? null}
-									compressing={compressingScreenshot}
-									onFileChange={onSelectScreenshot}
-								/>
-							</div>
-							<label className="inline-flex items-center gap-2 text-xs text-ink-primary">
-								<input
-									type="checkbox"
-									checked={nonRefundableAccepted}
-									onChange={(e) => {
-										setNonRefundableAccepted(e.target.checked);
-									}}
-								/>
-								I acknowledge that paid hackathon registrations are
-								non-refundable.
-							</label>
+							{paymentQrUrl ? (
+								<div className="shrink-0 rounded-md border border-line bg-subtle p-2">
+									<img
+										src={paymentQrUrl}
+										alt="Hackathon payment QR code"
+										className="h-32 w-32 object-contain"
+									/>
+								</div>
+							) : null}
+						</div>
+						<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+							<Input
+								label="UPI Reference Number *"
+								placeholder="Enter 12-digit UPI Reference Number"
+								maxLength={12}
+								error={utrError}
+								value={utrNumber}
+								onChange={(e) => {
+									setUtrNumber(e.target.value);
+								}}
+							/>
+							<TeamScreenshotPicker
+								fileName={screenshotFile?.name ?? null}
+								compressing={compressingScreenshot}
+								onFileChange={onSelectScreenshot}
+							/>
+						</div>
+						<Checkbox
+							label={
+								<span className="text-xs">
+									I acknowledge that paid hackathon registrations are
+									non-refundable.
+								</span>
+							}
+							checked={nonRefundableAccepted}
+							onChange={setNonRefundableAccepted}
+						/>
+					</div>
+
+					{step2PaymentBlockers.length > 0 ? (
+						<div className="rounded-md border border-line bg-subtle p-3 text-xs">
+							<p className="font-semibold text-ink-primary">
+								Complete before finalizing:
+							</p>
+							<ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-secondary">
+								{step2PaymentBlockers.map((blocker) => (
+									<li key={blocker}>{blocker}</li>
+								))}
+							</ul>
 						</div>
 					) : null}
+
+					<p className="text-xs text-ink-secondary">
+						<span className="font-medium text-ink-primary">Note:</span> Our
+						team will verify payment details. Once verified, the registered team
+						leader will receive confirmation.
+					</p>
 					<Button
 						size="sm"
 						disabled={
 							registeringTeam ||
 							compressingScreenshot ||
-							(needsEligibilityConfirm && !eligibilityConfirmed) ||
-							(requiresPayment &&
-								(!nonRefundableAccepted || !isUtrValid || !screenshotFile))
+							finalizationBlockers.length > 0
 						}
 						loading={registeringTeam || compressingScreenshot}
 						onClick={() => {
@@ -601,16 +995,18 @@ export function HackathonTeamsPanel({
 							? "Uploading…"
 							: registeringTeam
 								? "Submitting…"
-								: "Finalize Team Registration"}
+								: "Submit Payment & Finalize"}
 					</Button>
 				</div>
 			) : null}
 
-			{myTeam &&
+			{showMyTeam &&
+			myTeam &&
 			myTeam.status === "registered" &&
 			requiresPayment &&
 			isMyTeamLeader &&
 			(myTeam.paymentStatus === "rejected" ||
+				myTeam.paymentStatus === "flagged_hold" ||
 				myTeam.paymentStatus === "awaiting_screenshot") ? (
 				<div className="space-y-3 rounded-md border border-danger-border bg-danger-bg/20 p-4">
 					<div className="space-y-1">
@@ -627,9 +1023,9 @@ export function HackathonTeamsPanel({
 					</div>
 					<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
 						<Input
-							label="Updated UPI Transaction ID"
+							label="Updated UPI Reference Number"
 							placeholder={
-								myTeam.utrNumber ?? "Enter 12-digit UPI Transaction ID"
+								myTeam.utrNumber ?? "Enter 12-digit UPI Reference Number"
 							}
 							maxLength={12}
 							error={resubmitUtrError}
@@ -666,12 +1062,208 @@ export function HackathonTeamsPanel({
 				</div>
 			) : null}
 
-			<HackathonTeamRosterList
-				teams={teams}
-				myTeamId={myTeam?.id}
-				isAdmin={isAdmin}
-				checkingInMemberId={checkingInMemberId}
-				onCheckInMember={onCheckInMember}
+			{showTeamsList ? (
+				<>
+					{isAdmin && adminEditTeam ? (
+						<div
+							ref={adminEditRef}
+							className="scroll-mt-4 space-y-3 rounded-md border border-line bg-subtle p-4"
+						>
+							<div className="flex items-center justify-between gap-2">
+								<p className="text-sm font-semibold text-ink-primary">
+									Admin Edit Team: {adminEditTeam.name}
+								</p>
+								<Button
+									size="sm"
+									variant="ghost"
+									onClick={() => {
+										setAdminEditTeam(null);
+									}}
+								>
+									Close
+								</Button>
+							</div>
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<Input
+									label="Team Name *"
+									value={adminEditName}
+									onChange={(e) => {
+										setAdminEditName(e.target.value);
+									}}
+								/>
+								{tracks.length > 0 ? (
+									<Select
+										label="Track *"
+										value={adminEditTrack}
+										onChange={(e) => {
+											setAdminEditTrack(e.target.value);
+										}}
+									>
+										<option value="">Select track...</option>
+										{tracks.map((t) => (
+											<option key={t} value={t}>
+												{t}
+											</option>
+										))}
+									</Select>
+								) : (
+									<Input
+										label="Track *"
+										value={adminEditTrack}
+										onChange={(e) => {
+											setAdminEditTrack(e.target.value);
+										}}
+									/>
+								)}
+								<Select
+									label="Project Type"
+									value={adminEditProjectType}
+									onChange={(e) => {
+										setAdminEditProjectType(
+											e.target.value as HackathonProjectType | "",
+										);
+									}}
+								>
+									<option value="">Select type...</option>
+									{HACKATHON_PROJECT_TYPES.map((pt) => (
+										<option key={pt} value={pt}>
+											{formatHackathonProjectType(pt)}
+										</option>
+									))}
+								</Select>
+								<label className="flex min-h-11 items-center gap-2 pt-5 text-sm text-ink-primary">
+									<input
+										type="checkbox"
+										className="h-4 w-4"
+										checked={adminEditNeedsPower}
+										onChange={(e) => {
+											setAdminEditNeedsPower(e.target.checked);
+										}}
+									/>
+									Needs Power Socket
+								</label>
+							</div>
+							<HackathonLeaderSection
+								leader={adminEditLeader}
+								onChange={setAdminEditLeader}
+								eligibility={eligibility}
+								allowedColleges={allowedColleges}
+								allowedDepartments={allowedDepartments}
+							/>
+							<HackathonRosterEditor
+								rows={adminEditRoster}
+								onChange={setAdminEditRoster}
+								minTeamSize={minTeamSize}
+								maxTeamSize={maxTeamSize}
+								eligibility={eligibility}
+								allowedColleges={allowedColleges}
+								allowedDepartments={allowedDepartments}
+							/>
+							<div className="flex flex-wrap gap-2">
+								{onAdminUpdateTeam ? (
+									<Button
+										size="sm"
+										onClick={() => {
+											void onAdminUpdateTeam({
+												teamId: adminEditTeam.id,
+												name: adminEditName.trim(),
+												track: adminEditTrack.trim(),
+												projectType: adminEditProjectType,
+												needsPowerSocket: adminEditNeedsPower,
+												leader: toHackathonLeaderInput(
+													adminEditLeader,
+													allowedColleges,
+													allowedDepartments,
+												),
+												roster: toHackathonTeammateInputs(
+													adminEditRoster,
+													allowedColleges,
+													allowedDepartments,
+												),
+											});
+											setAdminEditTeam(null);
+										}}
+									>
+										Save Admin Edit
+									</Button>
+								) : null}
+								{onCancelTeam && adminEditTeam.status !== "cancelled" ? (
+									<Button
+										size="sm"
+										variant="secondary"
+										onClick={() => {
+											setPendingAdminAction({
+												type: "cancel",
+												team: adminEditTeam,
+											});
+										}}
+									>
+										Cancel Team
+									</Button>
+								) : null}
+								{onDeleteTeam &&
+								!adminEditTeam.utrNumber &&
+								!adminEditTeam.paymentScreenshotUrl &&
+								(!adminEditTeam.paymentStatus ||
+									adminEditTeam.paymentStatus === "not_required") ? (
+									<Button
+										size="sm"
+										variant="danger"
+										onClick={() => {
+											setPendingAdminAction({
+												type: "delete",
+												team: adminEditTeam,
+											});
+										}}
+									>
+										Delete Team
+									</Button>
+								) : null}
+							</div>
+						</div>
+					) : null}
+					<HackathonTeamRosterList
+						teams={teams}
+						tracks={tracks}
+						myTeamId={myTeam?.id}
+						isAdmin={isAdmin}
+						checkingInMemberId={checkingInMemberId}
+						onCheckInMember={onCheckInMember}
+						onAdminEditTeam={isAdmin ? startAdminEdit : undefined}
+					/>
+				</>
+			) : null}
+			<ConfirmDialog
+				open={Boolean(pendingAdminAction)}
+				title={
+					pendingAdminAction?.type === "delete"
+						? "Delete Team?"
+						: "Cancel Team?"
+				}
+				description={
+					pendingAdminAction?.type === "delete"
+						? `Permanently delete team "${pendingAdminAction.team.name}"? This cannot be undone.`
+						: `Cancel team "${pendingAdminAction?.team.name ?? ""}"? Their registration will be marked cancelled.`
+				}
+				confirmLabel={
+					pendingAdminAction?.type === "delete"
+						? "Delete Team"
+						: "Cancel Team"
+				}
+				tone={pendingAdminAction?.type === "delete" ? "danger" : "warning"}
+				onConfirm={() => {
+					if (!pendingAdminAction) return;
+					if (pendingAdminAction.type === "delete") {
+						onDeleteTeam?.(pendingAdminAction.team.id);
+					} else {
+						onCancelTeam?.(pendingAdminAction.team.id);
+					}
+					setPendingAdminAction(null);
+					setAdminEditTeam(null);
+				}}
+				onCancel={() => {
+					setPendingAdminAction(null);
+				}}
 			/>
 		</Card>
 	);

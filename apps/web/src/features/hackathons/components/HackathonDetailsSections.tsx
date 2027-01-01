@@ -4,12 +4,26 @@ import type {
   HackathonPrizeItemDto,
   ProblemStatementsReleaseMode,
 } from "@iot-club/shared";
-import { Award, ExternalLink, Mail, Phone, Tag } from "lucide-react";
+import {
+  AtSign,
+  Award,
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  ClipboardCheck,
+  Contact,
+  ExternalLink,
+  Mail,
+  Phone,
+  Tag,
+} from "lucide-react";
 import { Card } from "../../../components/ui/Primitives";
+import { formatRelativeCountdown } from "../../../lib/countdown";
 import {
   fromIstDateTimeInput,
   toIstDateTimeInput,
 } from "../../../lib/date-input";
+import { formatDateTime } from "../../../lib/format-date";
 import { ProblemStatementsReleaseControl } from "./ProblemStatementsReleaseControl";
 
 function renderPrizes(prizes: string | HackathonPrizeItemDto[]) {
@@ -32,19 +46,94 @@ function renderPrizes(prizes: string | HackathonPrizeItemDto[]) {
   );
 }
 
-export function HackathonDetailsSections({
+export function HackathonManageProblemStatementsCard({
   hackathon,
-  isStaff = false,
   savingReleaseControl = false,
   onSaveReleaseControl,
 }: {
   hackathon: HackathonDto;
+  savingReleaseControl?: boolean;
+  onSaveReleaseControl: (payload: {
+    problemStatementsReleaseMode: ProblemStatementsReleaseMode;
+    problemStatementsReleaseAt: string | null;
+  }) => void;
+}) {
+  const initialMode: ProblemStatementsReleaseMode =
+    hackathon.problemStatementsReleaseMode ??
+    hackathon.problemStatementsMeta?.releaseMode ??
+    "scheduled";
+  const initialInput = toIstDateTimeInput(hackathon.problemStatementsReleaseAt);
+
+  const [releaseMode, setReleaseMode] =
+    useState<ProblemStatementsReleaseMode>(initialMode);
+  const [releaseAtInput, setReleaseAtInput] = useState(initialInput);
+
+  useEffect(() => {
+    setReleaseMode(
+      hackathon.problemStatementsReleaseMode ??
+        hackathon.problemStatementsMeta?.releaseMode ??
+        "scheduled",
+    );
+    setReleaseAtInput(toIstDateTimeInput(hackathon.problemStatementsReleaseAt));
+  }, [
+    hackathon.id,
+    hackathon.problemStatementsReleaseMode,
+    hackathon.problemStatementsMeta?.releaseMode,
+    hackathon.problemStatementsReleaseAt,
+  ]);
+
+  const isReleaseDirty =
+    releaseMode !== initialMode ||
+    (releaseMode === "scheduled" && releaseAtInput !== initialInput);
+  const hasProblems = Boolean(
+    hackathon.problemStatements && hackathon.problemStatements.length > 0,
+  );
+
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-base font-semibold text-ink-primary">
+        Problem Statements Release
+      </h2>
+      <ProblemStatementsReleaseControl
+        mode={releaseMode}
+        onModeChange={setReleaseMode}
+        releaseAtInput={releaseAtInput}
+        onReleaseAtInputChange={setReleaseAtInput}
+        startsAtIso={hackathon.startsAt}
+        hasDrafts={hasProblems}
+        isDirty={isReleaseDirty}
+        saving={savingReleaseControl}
+        onSave={() => {
+          onSaveReleaseControl({
+            problemStatementsReleaseMode: releaseMode,
+            problemStatementsReleaseAt:
+              releaseMode === "scheduled"
+                ? fromIstDateTimeInput(releaseAtInput)
+                : null,
+          });
+        }}
+      />
+    </Card>
+  );
+}
+
+export function HackathonDetailsSections({
+  hackathon,
+  isStaff = false,
+  showReleaseControl = true,
+  savingReleaseControl = false,
+  onSaveReleaseControl,
+  nowMs = Date.now(),
+}: {
+  hackathon: HackathonDto;
   isStaff?: boolean;
+  showReleaseControl?: boolean;
   savingReleaseControl?: boolean;
   onSaveReleaseControl?: (payload: {
     problemStatementsReleaseMode: ProblemStatementsReleaseMode;
     problemStatementsReleaseAt: string | null;
   }) => void;
+  nowMs?: number;
 }) {
   const initialMode: ProblemStatementsReleaseMode =
     hackathon.problemStatementsReleaseMode ??
@@ -81,7 +170,9 @@ export function HackathonDetailsSections({
   const hasProblems = Boolean(
     hackathon.problemStatements && hackathon.problemStatements.length > 0,
   );
-  const showProblemsPanel = hasProblems || (isStaff && Boolean(onSaveReleaseControl));
+  const showProblemsPanel =
+    hasProblems ||
+    (showReleaseControl && isStaff && Boolean(onSaveReleaseControl));
   const hasPrizes = Boolean(
     hackathon.prizes &&
       (typeof hackathon.prizes === "string"
@@ -95,23 +186,189 @@ export function HackathonDetailsSections({
         hackathon.contactInfo.phone ||
         hackathon.contactInfo.socialHandle),
   );
-  const hasPayment = hackathon.requiresPayment;
+  const hasRules = Boolean(
+    hackathon.rulesUrl || hackathon.submissionRequirements,
+  );
+  const singleColCount = [
+    hasTracks,
+    hasPrizes,
+    hasRules,
+    hasContact,
+  ].filter(Boolean).length;
+  const spanContact = hasContact && singleColCount % 2 === 1;
 
-  if (
-    !hasTracks &&
-    !hasSchedule &&
-    !showProblemsPanel &&
-    !hasPrizes &&
-    !hackathon.rulesUrl &&
-    !hasContact &&
-    !hasPayment &&
-    !hackathon.submissionRequirements
-  ) {
-    return null;
-  }
+  const timelineMilestones = [
+    {
+      key: "reg-open",
+      label: "Registration Opens",
+      at: hackathon.registrationOpensAt,
+    },
+    {
+      key: "reg-close",
+      label: "Registration Closes",
+      at: hackathon.registrationClosesAt,
+    },
+    ...(hackathon.problemStatementsMeta?.releaseAt ||
+    hackathon.problemStatementsReleaseAt
+      ? [
+          {
+            key: "ps-release",
+            label: "Problem Statements Release",
+            at: (hackathon.problemStatementsMeta?.releaseAt ??
+              hackathon.problemStatementsReleaseAt) as string,
+          },
+        ]
+      : []),
+    {
+      key: "starts",
+      label: "Hackathon Starts",
+      at: hackathon.startsAt,
+    },
+    ...(hackathon.submissionWindowMeta?.unlocksAt
+      ? [
+          {
+            key: "sub-unlock",
+            label: "Submissions & Judging Unlock",
+            at: hackathon.submissionWindowMeta.unlocksAt,
+          },
+        ]
+      : []),
+    {
+      key: "sub-deadline",
+      label: "Submission Deadline",
+      at: hackathon.submissionDeadline,
+    },
+    {
+      key: "ends",
+      label: "Hackathon Ends",
+      at: hackathon.endsAt,
+    },
+  ]
+    .map((m) => ({
+      ...m,
+      ms: new Date(m.at).getTime(),
+    }))
+    .filter((m) => !Number.isNaN(m.ms))
+    .sort((a, b) => a.ms - b.ms);
+
+  const nextMilestoneIndex = timelineMilestones.findIndex(
+    (m) => m.ms > nowMs,
+  );
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {timelineMilestones.length > 0 ? (
+        <Card className="space-y-3 lg:col-span-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
+            <CalendarClock
+              className="h-4 w-4 text-ink-secondary"
+              aria-hidden="true"
+            />
+            Hackathon Timeline
+          </h2>
+          <ol className="flex flex-col gap-0 lg:flex-row lg:items-stretch">
+            {timelineMilestones.map((item, idx) => {
+              const isPast = item.ms <= nowMs;
+              const isNext = idx === nextMilestoneIndex;
+              const isLast = idx === timelineMilestones.length - 1;
+              const isLeadingToNext = idx + 1 === nextMilestoneIndex;
+              const isCompletedConnector = isPast && !isLeadingToNext;
+              const isInProgressConnector = isPast && isLeadingToNext;
+              const formatted = formatDateTime(item.at);
+              const commaIdx = formatted.indexOf(", ");
+              const datePart =
+                commaIdx >= 0 ? formatted.slice(0, commaIdx) : formatted;
+              const timePart =
+                commaIdx >= 0 ? formatted.slice(commaIdx + 2) : null;
+              return (
+                <li
+                  key={item.key}
+                  className="relative flex flex-1 gap-3 pb-4 last:pb-0 lg:flex-col lg:items-center lg:gap-2 lg:px-1.5 lg:pb-0"
+                >
+                  {!isLast ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-5 left-[9px] h-[calc(100%-20px)] lg:hidden ${
+                          isInProgressConnector
+                            ? "w-0 border-l-[1.5px] border-dashed border-emerald-600/75 dark:border-l dark:border-accent/70"
+                            : isCompletedConnector
+                              ? "w-px bg-emerald-600 dark:bg-emerald-400/50"
+                              : "w-px bg-black/20 dark:bg-line"
+                        }`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`hidden lg:block lg:absolute lg:top-[9px] lg:left-1/2 lg:w-full ${
+                          isInProgressConnector
+                            ? "h-0 border-t-[1.5px] border-dashed border-emerald-600/75 dark:border-t dark:border-accent/70"
+                            : isCompletedConnector
+                              ? "h-px bg-emerald-600 dark:bg-emerald-400/50"
+                              : "h-px bg-black/20 dark:bg-line"
+                        }`}
+                      />
+                    </>
+                  ) : null}
+                  <div className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface">
+                    {isPast ? (
+                      <CheckCircle2
+                        className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
+                    ) : isNext ? (
+                      <span
+                        className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-emerald-700 bg-surface ring-4 ring-emerald-600/15 dark:border-accent dark:bg-accent-soft dark:ring-0"
+                        aria-hidden="true"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-700 dark:bg-accent" />
+                      </span>
+                    ) : (
+                      <Circle
+                        className="h-4 w-4 text-ink-muted"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                  <div
+                    className={`flex min-w-0 flex-1 flex-col justify-between rounded-md border p-2.5 lg:w-full ${
+                      isNext
+                        ? "border-[1.5px] border-line-strong bg-accent-soft shadow-none dark:border dark:border-accent"
+                        : isPast
+                          ? "border-line bg-subtle/70"
+                          : "border-line bg-subtle"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p
+                        className={`text-xs font-semibold leading-snug ${
+                          isNext ? "text-accent-text" : "text-ink-primary"
+                        }`}
+                      >
+                        {item.label}
+                      </p>
+                      {isNext ? (
+                        <span className="shrink-0 rounded border border-emerald-800/30 bg-accent px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-inverse dark:border-transparent">
+                          Next
+                          {(() => {
+                            const rel = formatRelativeCountdown(item.at, nowMs);
+                            return rel ? ` · ${rel}` : "";
+                          })()}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-1.5 text-xs text-ink-secondary tabular-nums">
+                      <p>{datePart}</p>
+                      {timePart ? (
+                        <p className="whitespace-nowrap">{timePart}</p>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      ) : null}
       {hasTracks ? (
         <Card className="space-y-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
@@ -170,7 +427,7 @@ export function HackathonDetailsSections({
           <h2 className="text-sm font-semibold text-ink-primary">
             Problem Statements
           </h2>
-          {isStaff && onSaveReleaseControl ? (
+          {showReleaseControl && isStaff && onSaveReleaseControl ? (
             <ProblemStatementsReleaseControl
               mode={releaseMode}
               onModeChange={setReleaseMode}
@@ -220,35 +477,50 @@ export function HackathonDetailsSections({
 
       {hackathon.rulesUrl || hackathon.submissionRequirements ? (
         <Card className="space-y-3">
-          <h2 className="text-sm font-semibold text-ink-primary">
-            Rules &amp; Submission Requirements
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
+            <ClipboardCheck
+              className="h-4 w-4 text-ink-secondary"
+              aria-hidden="true"
+            />
+            {hackathon.rulesUrl
+              ? "Rules & Submission Requirements"
+              : "Submission Requirements"}
           </h2>
           {hackathon.submissionRequirements ? (
-            <ul className="space-y-1 text-xs text-ink-secondary">
-              <li>
-                Repository URL:{" "}
-                <strong className="text-ink-primary">
-                  {hackathon.submissionRequirements.requireRepoUrl
-                    ? "Required"
-                    : "Optional"}
-                </strong>
-              </li>
-              <li>
-                Demo URL:{" "}
-                <strong className="text-ink-primary">
-                  {hackathon.submissionRequirements.requireDemoUrl
-                    ? "Required"
-                    : "Optional"}
-                </strong>
-              </li>
-              <li>
-                Pitch Deck URL:{" "}
-                <strong className="text-ink-primary">
-                  {hackathon.submissionRequirements.requirePitchDeckUrl
-                    ? "Required"
-                    : "Optional"}
-                </strong>
-              </li>
+            <ul className="divide-y divide-line rounded-md border border-line bg-subtle/40 text-xs">
+              {[
+                {
+                  label: "Repository URL",
+                  required: hackathon.submissionRequirements.requireRepoUrl,
+                },
+                {
+                  label: "Demo URL",
+                  required: hackathon.submissionRequirements.requireDemoUrl,
+                },
+                {
+                  label: "Pitch Deck URL",
+                  required:
+                    hackathon.submissionRequirements.requirePitchDeckUrl,
+                },
+              ].map((req) => (
+                <li
+                  key={req.label}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="font-medium text-ink-primary">
+                    {req.label}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium leading-none ${
+                      req.required
+                        ? "border-accent/40 bg-accent-soft text-accent-text"
+                        : "border-line bg-surface text-ink-secondary"
+                    }`}
+                  >
+                    {req.required ? "Required" : "Optional"}
+                  </span>
+                </li>
+              ))}
             </ul>
           ) : null}
           {hackathon.rulesUrl ? (
@@ -266,11 +538,21 @@ export function HackathonDetailsSections({
       ) : null}
 
       {hasContact ? (
-        <Card className="space-y-2">
-          <h2 className="text-sm font-semibold text-ink-primary">
+        <Card className={`space-y-2 ${spanContact ? "lg:col-span-2" : ""}`}>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink-primary">
+            <Contact
+              className="h-4 w-4 text-ink-secondary"
+              aria-hidden="true"
+            />
             Organizer Contact
           </h2>
-          <div className="space-y-1 text-sm text-ink-secondary">
+          <div
+            className={
+              spanContact
+                ? "flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-secondary"
+                : "space-y-1.5 text-sm text-ink-secondary"
+            }
+          >
             {hackathon.contactInfo?.name ? (
               <p className="font-medium text-ink-primary">
                 {hackathon.contactInfo.name}
@@ -278,45 +560,46 @@ export function HackathonDetailsSections({
             ) : null}
             {hackathon.contactInfo?.email ? (
               <p className="flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                {hackathon.contactInfo.email}
+                <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <a
+                  href={`mailto:${hackathon.contactInfo.email}`}
+                  className="hover:text-ink-primary hover:underline"
+                >
+                  {hackathon.contactInfo.email}
+                </a>
               </p>
             ) : null}
             {hackathon.contactInfo?.phone ? (
               <p className="flex items-center gap-1.5 tabular-nums">
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                {hackathon.contactInfo.phone}
+                <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <a
+                  href={`tel:${hackathon.contactInfo.phone.replace(/\s+/g, "")}`}
+                  className="hover:text-ink-primary hover:underline"
+                >
+                  {hackathon.contactInfo.phone}
+                </a>
               </p>
             ) : null}
             {hackathon.contactInfo?.socialHandle ? (
-              <p>{hackathon.contactInfo.socialHandle}</p>
-            ) : null}
-          </div>
-        </Card>
-      ) : null}
-
-      {hasPayment ? (
-        <Card className="space-y-2">
-          <h2 className="text-sm font-semibold text-ink-primary">
-            Registration Fee Details
-          </h2>
-          <div className="space-y-1 text-sm text-ink-secondary">
-            {hackathon.feeAmount != null ? (
-              <p className="tabular-nums">
-                Fee:{" "}
-                <strong className="text-ink-primary">
-                  INR {hackathon.feeAmount.toFixed(2)}
-                </strong>
-              </p>
-            ) : null}
-            {hackathon.upiId ? <p>UPI ID: {hackathon.upiId}</p> : null}
-            {hackathon.bankingName ? (
-              <p>Banking Name: {hackathon.bankingName}</p>
-            ) : null}
-            {hackathon.paymentInstructions ? (
-              <p className="whitespace-pre-line text-xs">
-                {hackathon.paymentInstructions}
-              </p>
+              hackathon.contactInfo.socialHandle.trim().startsWith("@") ? (
+                <p className="flex items-center gap-1.5">
+                  <AtSign
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <a
+                    href={`https://instagram.com/${hackathon.contactInfo.socialHandle.trim().slice(1)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-ink-primary hover:underline"
+                  >
+                    {hackathon.contactInfo.socialHandle.trim()}
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </p>
+              ) : (
+                <p>{hackathon.contactInfo.socialHandle}</p>
+              )
             ) : null}
           </div>
         </Card>

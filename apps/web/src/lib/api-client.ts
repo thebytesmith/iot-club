@@ -5,6 +5,7 @@ import type {
   ApiSuccessResponse,
 } from "@iot-club/shared";
 import { webEnv } from "./env";
+import { topProgress } from "./topProgress";
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -254,6 +255,7 @@ export async function apiRequest<T>(
     body?: unknown;
     isFormData?: boolean;
     skipAuthRetry?: boolean;
+    silent?: boolean;
   } = {},
 ): Promise<ApiResult<T>> {
   const method = options.method ?? "GET";
@@ -273,32 +275,43 @@ export async function apiRequest<T>(
     }
   }
 
-  const response = await fetchWithAuthAndRetry(path, {
-    method,
-    headers,
-    body: fetchBody,
-    skipAuthRetry: options.skipAuthRetry,
-  });
-
-  if (!response.ok) {
-    await throwResponseError(
-      response,
-      `Request failed with status ${response.status}`,
-    );
+  if (!options.silent) {
+    topProgress.start();
   }
 
-  const parsed = (await response.json()) as ApiSuccessResponse<T>;
-  return {
-    data: parsed.data,
-    ...(parsed.meta.pagination ? { pagination: parsed.meta.pagination } : {}),
-    requestId: parsed.meta.requestId,
-  };
+  try {
+    const response = await fetchWithAuthAndRetry(path, {
+      method,
+      headers,
+      body: fetchBody,
+      skipAuthRetry: options.skipAuthRetry,
+    });
+
+    if (!response.ok) {
+      await throwResponseError(
+        response,
+        `Request failed with status ${response.status}`,
+      );
+    }
+
+    const parsed = (await response.json()) as ApiSuccessResponse<T>;
+    return {
+      data: parsed.data,
+      ...(parsed.meta.pagination ? { pagination: parsed.meta.pagination } : {}),
+      requestId: parsed.meta.requestId,
+    };
+  } finally {
+    if (!options.silent) {
+      topProgress.done();
+    }
+  }
 }
 
 /** Downloads an authenticated CSV attachment directly to the browser. */
 export async function downloadCsvFile(
   path: string,
   filename: string,
+  options: { silent?: boolean } = {},
 ): Promise<void> {
   const headers = new Headers();
   const token = getAccessToken();
@@ -306,23 +319,33 @@ export async function downloadCsvFile(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetchWithAuthAndRetry(path, {
-    method: "GET",
-    headers,
-  });
-
-  if (!response.ok) {
-    await throwResponseError(
-      response,
-      `Failed to export CSV (status ${response.status})`,
-    );
+  if (!options.silent) {
+    topProgress.start();
   }
 
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  try {
+    const response = await fetchWithAuthAndRetry(path, {
+      method: "GET",
+      headers,
+    });
+
+    if (!response.ok) {
+      await throwResponseError(
+        response,
+        `Failed to export CSV (status ${response.status})`,
+      );
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  } finally {
+    if (!options.silent) {
+      topProgress.done();
+    }
+  }
 }

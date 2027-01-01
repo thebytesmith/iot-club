@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
+import { formatStatusLabel, statusTone } from "../../lib/status-tone";
 import type { MemberPickerOption } from "../../components/ui/MemberSearchPicker";
 import {
   Button,
@@ -177,13 +178,15 @@ export function ProjectDetailPage() {
       ) : null}
 
       <Card className="space-y-4">
-        <ProjectGalleryViewer project={project} variant="dashboard" />
+        {project.images.length > 0 ? (
+          <ProjectGalleryViewer project={project} variant="dashboard" />
+        ) : null}
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone="accent">
-                {project.status.replace(/_/g, " ")}
+              <StatusBadge tone={statusTone(project.status)}>
+                {formatStatusLabel(project.status)}
               </StatusBadge>
               {project.category ? (
                 <StatusBadge tone="neutral">{project.category}</StatusBadge>

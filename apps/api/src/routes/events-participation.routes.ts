@@ -76,6 +76,16 @@ eventsParticipationRouter.post(
       req.file?.buffer,
       body.eligibilityConfirmed,
       body.department,
+      {
+        ...(body.college ? { college: body.college } : {}),
+        ...(body.department ? { department: body.department } : {}),
+        ...(body.branch ? { branch: body.branch } : {}),
+        ...(body.year != null ? { year: body.year } : {}),
+        ...(body.enrollmentNumber
+          ? { enrollmentNumber: body.enrollmentNumber }
+          : {}),
+        ...(body.phone ? { phone: body.phone } : {}),
+      },
     );
     sendSuccess(res, 201, registration);
   }),

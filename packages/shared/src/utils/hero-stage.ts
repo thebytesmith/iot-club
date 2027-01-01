@@ -86,6 +86,9 @@ export function resolveActiveStage(
   return null;
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+const HOUR_MS = 60 * 60_000;
+
 /**
  * Formats a compact live countdown (`2d 14h left`, `4h 18m left`, `< 1m left`).
  * Returns `null` once `endsAt <= nowMs` (never returns negative or `0m left`).
@@ -100,6 +103,18 @@ export function formatCompactCountdown(
   const diffMs = targetMs - nowMs;
   if (diffMs <= 0) return null;
 
+  if (diffMs >= DAY_MS) {
+    let days = Math.floor(diffMs / DAY_MS);
+    let roundedHours = Math.round((diffMs % DAY_MS) / HOUR_MS);
+    if (roundedHours === 24) {
+      days += 1;
+      roundedHours = 0;
+    }
+    return roundedHours > 0
+      ? `${days}d ${roundedHours}h left`
+      : `${days}d left`;
+  }
+
   const totalMinutes = Math.floor(diffMs / 60_000);
   if (totalMinutes < 1) {
     return "< 1m left";
@@ -108,12 +123,6 @@ export function formatCompactCountdown(
   const totalHours = Math.floor(totalMinutes / 60);
   if (totalHours < 1) {
     return `${totalMinutes}m left`;
-  }
-
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-  if (days >= 1) {
-    return hours > 0 ? `${days}d ${hours}h left` : `${days}d left`;
   }
 
   const mins = totalMinutes % 60;

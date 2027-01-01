@@ -28,6 +28,7 @@ export function statusTone(status: string): BadgeTone {
     case "intermediate":
       return "info";
     case "draft":
+    case "forming":
     case "pending_approval":
     case "pending":
     case "awaiting_screenshot":

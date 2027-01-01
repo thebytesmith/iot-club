@@ -7,7 +7,7 @@ import {
   type HackathonDto,
   type HackathonStatus,
 } from "@iot-club/shared";
-import { Calendar, MapPin, Plus, Users } from "lucide-react";
+import { Calendar, MapPin, Plus, Terminal, Users } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { formatDateTime } from "../../lib/format-date";
@@ -114,7 +114,7 @@ export function HackathonsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
             Hackathons
@@ -123,36 +123,35 @@ export function HackathonsPage() {
             Team sprints, prototype submissions, and rubric-scored judging.
           </p>
         </div>
-        {isStaff ? (
-          <Button
-            onClick={() => {
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Create Hackathon
-          </Button>
-        ) : null}
-      </div>
-
-      <Card className="p-4">
-        <div className="max-w-xs">
-          <Select
-            label="Status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as HackathonStatus | "");
-            }}
-          >
-            <option value="">All statuses</option>
-            {visibleStatuses.map((s) => (
-              <option key={s} value={s}>
-                {formatStatusLabel(s)}
-              </option>
-            ))}
-          </Select>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-48">
+            <Select
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as HackathonStatus | "");
+              }}
+            >
+              <option value="">All statuses</option>
+              {visibleStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {formatStatusLabel(s)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {isStaff ? (
+            <Button
+              onClick={() => {
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create Hackathon
+            </Button>
+          ) : null}
         </div>
-      </Card>
+      </div>
 
       {hackathonsQuery.isLoading ? (
         <LoadingSkeleton rows={3} />
@@ -169,6 +168,8 @@ export function HackathonsPage() {
         />
       ) : filteredHackathons.length === 0 ? (
         <EmptyState
+          variant="card"
+          icon={Terminal}
           title="No hackathons scheduled"
           description="Upcoming and active club hackathons will appear here."
         />
@@ -177,6 +178,7 @@ export function HackathonsPage() {
           {filteredHackathons.map((hack) => (
             <Card
               key={hack.id}
+              tier="interactive"
               className="flex h-full flex-col justify-between gap-4 hover:border-line-strong"
             >
               <div className="space-y-3">
@@ -193,18 +195,12 @@ export function HackathonsPage() {
                   <StatusBadge tone={statusTone(hack.status)}>
                     {formatStatusLabel(hack.status)}
                   </StatusBadge>
-                  <StatusBadge tone="neutral">Hackathon</StatusBadge>
                   <StatusBadge
                     tone={
                       hack.eligibility === "open" ? "success" : "info"
                     }
                   >
                     {getEligibilityDisplayLabel(hack)}
-                  </StatusBadge>
-                  <StatusBadge tone="neutral">
-                    <span className="tabular-nums">
-                      Team {hack.minTeamSize}&ndash;{hack.maxTeamSize}
-                    </span>
                   </StatusBadge>
                   {hack.requiresPayment && hack.feeAmount != null ? (
                     <StatusBadge tone="accent">
@@ -241,9 +237,15 @@ export function HackathonsPage() {
                       {formatDateTime(hack.startsAt)}
                     </span>
                   </span>
-                  <span className="whitespace-nowrap text-ink-muted">
-                    {getRegistrationStateLabel(hack)}
-                  </span>
+                  {hack.status === "registration_open" ? (
+                    <span className="whitespace-nowrap text-ink-muted">
+                      Reg. closes {formatDateTime(hack.registrationClosesAt)}
+                    </span>
+                  ) : hack.status === "upcoming" ? (
+                    <span className="whitespace-nowrap text-ink-muted">
+                      {getRegistrationStateLabel(hack)}
+                    </span>
+                  ) : null}
                 </div>
 
                 {hack.venue ? (

@@ -22,6 +22,8 @@ export interface PaymentVerificationRow {
 	verifiedAt?: string | undefined;
 	rejectionReason?: string | undefined;
 	adminNote?: string | undefined;
+	teamStatus?: string | undefined;
+	feeAmount?: number | undefined;
 	createdAt: string;
 }
 
@@ -37,6 +39,7 @@ const ZOOM_LEVELS = [1, 1.5, 2] as const;
 
 export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 	entityNoun = "attendee",
+	referenceLabel = "UPI Transaction ID",
 	screenshotTarget,
 	onCloseScreenshot,
 	onPrevScreenshot,
@@ -57,6 +60,7 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 	onConfirmHold,
 }: {
 	entityNoun?: string;
+	referenceLabel?: string;
 	screenshotTarget: T | null;
 	onCloseScreenshot: () => void;
 	onPrevScreenshot?: (() => void) | undefined;
@@ -133,11 +137,11 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 							{screenshotTarget.utrNumber ? (
 								<div className="flex items-center gap-1.5 font-mono text-xs text-ink-secondary tabular-nums">
 									<span>
-										UPI Transaction ID: {screenshotTarget.utrNumber}
+										{referenceLabel}: {screenshotTarget.utrNumber}
 									</span>
 									<CopyButton
 										value={screenshotTarget.utrNumber}
-										label="Copy UPI Transaction ID"
+										label={`Copy ${referenceLabel}`}
 									/>
 								</div>
 							) : null}
@@ -243,7 +247,7 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 								{confirmTarget.utrNumber ? (
 									<>
 										{" "}
-										(UPI Transaction ID:{" "}
+										({referenceLabel}:{" "}
 										<span className="font-mono tabular-nums text-ink-primary">
 											{confirmTarget.utrNumber}
 										</span>
@@ -288,7 +292,7 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 							{rejectTarget.utrNumber ? (
 								<>
 									{" "}
-									(UPI Transaction ID:{" "}
+									({referenceLabel}:{" "}
 									<span className="font-mono tabular-nums text-ink-primary">
 										{rejectTarget.utrNumber}
 									</span>
@@ -299,7 +303,7 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 						</p>
 						<Input
 							label="Rejection reason"
-							placeholder="e.g., UPI Transaction ID does not match bank statement"
+							placeholder={`e.g., ${referenceLabel} does not match bank statement`}
 							value={rejectReason}
 							onChange={(e) => {
 								setRejectReason(e.target.value);
@@ -341,7 +345,7 @@ export function PaymentVerificationModals<T extends PaymentVerificationRow>({
 							{holdTarget.utrNumber ? (
 								<>
 									{" "}
-									(UPI Transaction ID:{" "}
+									({referenceLabel}:{" "}
 									<span className="font-mono tabular-nums text-ink-primary">
 										{holdTarget.utrNumber}
 									</span>

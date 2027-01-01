@@ -550,7 +550,7 @@ describe("/events/:slug direct hackathon overview and /register guards", () => {
     await user.type(await screen.findByLabelText(/team name/i), "Paid Squad");
     await user.type(screen.getByLabelText(/mobile|phone/i), "9876543210");
     await user.type(
-      screen.getByLabelText(/upi transaction id/i),
+      screen.getByLabelText(/upi reference number/i),
       "123456789012",
     );
     const fileInput = screen.getByLabelText(/upload screenshot/i);

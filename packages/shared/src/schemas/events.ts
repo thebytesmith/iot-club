@@ -6,6 +6,7 @@ import {
   EVENT_TYPES,
 } from "../enums.js";
 import {
+  allowedCollegesSchema,
   allowedDepartmentsSchema,
   httpsUrlSchema,
   isoDateSchema,
@@ -19,6 +20,7 @@ import {
   optionalEligibilityNoteCreateSchema,
   optionalEligibilityNoteUpdateSchema,
 } from "./common.js";
+import { validateEligibilityDefaults } from "../eligibility.js";
 import { validatePaymentConfig } from "./payment.js";
 import {
   eventAgendaItemSchema,
@@ -86,6 +88,7 @@ const eventBaseSchema = z
     eligibility: z.enum(ELIGIBILITY_TIERS).default("open"),
     eligibilityLabel: optionalEligibilityLabelCreateSchema,
     eligibilityNote: optionalEligibilityNoteCreateSchema,
+    allowedColleges: allowedCollegesSchema.optional(),
     allowedDepartments: allowedDepartmentsSchema.optional(),
     attendancePoints: z.coerce.number().int().min(0).max(500).default(0),
     isPublic: z.boolean().default(true),
@@ -184,6 +187,7 @@ export const createEventSchema = eventBaseSchema.superRefine((data, ctx) => {
     });
   }
   validatePaymentConfig(data, ctx);
+  validateEligibilityDefaults(data, ctx);
 });
 
 export const updateEventSchema = z
@@ -214,6 +218,7 @@ export const updateEventSchema = z
     eligibility: z.enum(ELIGIBILITY_TIERS).nullable().optional(),
     eligibilityLabel: optionalEligibilityLabelUpdateSchema,
     eligibilityNote: optionalEligibilityNoteUpdateSchema,
+    allowedColleges: allowedCollegesSchema.nullable().optional(),
     allowedDepartments: allowedDepartmentsSchema.nullable().optional(),
     attendancePoints: z.coerce.number().int().min(0).max(500).optional(),
     isPublic: z.boolean().optional(),
@@ -329,6 +334,9 @@ export const updateEventSchema = z
     }
     if (data.requiresPayment === true) {
       validatePaymentConfig(data, ctx);
+    }
+    if (data.eligibility !== undefined) {
+      validateEligibilityDefaults(data, ctx);
     }
     validateRegistrationFields(data.registrationFields, ctx);
   });

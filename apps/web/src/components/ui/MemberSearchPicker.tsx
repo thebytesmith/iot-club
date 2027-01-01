@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import type { UserPublicDto, UserRole } from "@iot-club/shared";
 import { Search, UserPlus, X } from "lucide-react";
 import { apiRequest } from "../../lib/api-client";
@@ -27,6 +27,7 @@ export interface MemberSearchPickerProps {
   error?: string;
   source?: "directory" | "lookup";
   lookupScope?: "members" | "hackathon_team";
+  liveSearch?: boolean;
 }
 
 function toPickerOption(user: UserPublicDto): MemberPickerOption {
@@ -50,10 +51,11 @@ export function MemberSearchPicker({
   onChange,
   disabled = false,
   label,
-  placeholder = "Search by name, email, or roll no...",
+  placeholder = "Search by name, email, or enrollment no...",
   error,
   source = "directory",
   lookupScope = "members",
+  liveSearch = false,
 }: MemberSearchPickerProps) {
   const inputId = useId();
   const { showErrorToast } = useToast();
@@ -88,52 +90,78 @@ export function MemberSearchPicker({
     [results, excludedSet, allowedRoles],
   );
 
-  const handleSearch = async () => {
-    if (disabled || loading) return;
+  const runSearch = useCallback(
+    async (rawQuery: string) => {
+      if (disabled) return;
+      const trimmed = rawQuery.trim();
+      if (trimmed.length < 2) {
+        if (!liveSearch) {
+          setQueryHint("Enter at least 2 characters to search.");
+        }
+        return;
+      }
+
+      setQueryHint(null);
+      setLoading(true);
+      try {
+        if (source === "directory") {
+          const params = new URLSearchParams({
+            q: trimmed,
+            limit: "20",
+            status: "active",
+          });
+          if (allowedRoles && allowedRoles.length === 1 && allowedRoles[0]) {
+            params.set("role", allowedRoles[0]);
+          } else if (allowedRoles && allowedRoles.length > 1) {
+            params.set("roles", allowedRoles.join(","));
+          }
+          const res = await apiRequest<UserPublicDto[]>(
+            `/users?${params.toString()}`,
+          );
+          setResults(res.data.map(toPickerOption));
+        } else {
+          const params = new URLSearchParams({
+            q: trimmed,
+            limit: "20",
+            scope: lookupScope,
+          });
+          if (allowedRoles && allowedRoles.length === 1 && allowedRoles[0]) {
+            params.set("role", allowedRoles[0]);
+          }
+          const res = await apiRequest<MemberPickerOption[]>(
+            `/users/lookup?${params.toString()}`,
+          );
+          setResults(res.data);
+        }
+        setHasSearched(true);
+      } catch (err) {
+        showErrorToast(err, "Unable to search members.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [allowedRoles, disabled, liveSearch, lookupScope, showErrorToast, source],
+  );
+
+  useEffect(() => {
+    if (!liveSearch || disabled) return;
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setQueryHint("Enter at least 2 characters to search.");
+      setResults([]);
+      setHasSearched(false);
       return;
     }
+    const timer = window.setTimeout(() => {
+      void runSearch(trimmed);
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [disabled, liveSearch, query, runSearch]);
 
-    setQueryHint(null);
-    setLoading(true);
-    try {
-      if (source === "directory") {
-        const params = new URLSearchParams({
-          q: trimmed,
-          limit: "20",
-          status: "active",
-        });
-        if (allowedRoles && allowedRoles.length === 1 && allowedRoles[0]) {
-          params.set("role", allowedRoles[0]);
-        } else if (allowedRoles && allowedRoles.length > 1) {
-          params.set("roles", allowedRoles.join(","));
-        }
-        const res = await apiRequest<UserPublicDto[]>(
-          `/users?${params.toString()}`,
-        );
-        setResults(res.data.map(toPickerOption));
-      } else {
-        const params = new URLSearchParams({
-          q: trimmed,
-          limit: "20",
-          scope: lookupScope,
-        });
-        if (allowedRoles && allowedRoles.length === 1 && allowedRoles[0]) {
-          params.set("role", allowedRoles[0]);
-        }
-        const res = await apiRequest<MemberPickerOption[]>(
-          `/users/lookup?${params.toString()}`,
-        );
-        setResults(res.data);
-      }
-      setHasSearched(true);
-    } catch (err) {
-      showErrorToast(err, "Unable to search members.");
-    } finally {
-      setLoading(false);
-    }
+  const handleSearch = async () => {
+    if (loading) return;
+    await runSearch(query);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -267,17 +295,19 @@ export function MemberSearchPicker({
                 }`}
               />
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={disabled}
-              loading={loading}
-              onClick={() => {
-                void handleSearch();
-              }}
-            >
-              Search
-            </Button>
+            {!liveSearch ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={disabled}
+                loading={loading}
+                onClick={() => {
+                  void handleSearch();
+                }}
+              >
+                Search
+              </Button>
+            ) : null}
           </div>
 
           {queryHint ? (

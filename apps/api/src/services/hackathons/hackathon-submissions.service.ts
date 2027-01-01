@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
-import type { HackathonSubmissionDto, UserRole } from "@iot-club/shared";
+import {
+  computeSubmissionWindowMeta,
+  type HackathonSubmissionDto,
+  type UserRole,
+} from "@iot-club/shared";
 import {
   HackathonModel,
   HackathonSubmissionModel,
@@ -54,6 +58,20 @@ export async function upsertHackathonSubmission(
     hackathon.status !== "registration_open"
   ) {
     throw conflict("Submissions are closed for this hackathon");
+  }
+
+  const windowMeta = computeSubmissionWindowMeta({
+    submissionDeadline: hackathon.submissionDeadline,
+    submissionOpenHoursBefore: hackathon.submissionOpenHoursBefore,
+    allowSubmissions: hackathon.allowSubmissions,
+  });
+  if (windowMeta.lockReason === "disabled") {
+    throw conflict("Submissions are currently disabled by organizers");
+  }
+  if (windowMeta.lockReason === "before_window") {
+    throw conflict(
+      `Submissions are locked until ${hackathon.submissionOpenHoursBefore} hour(s) before the submission deadline`,
+    );
   }
 
   const reqs = hackathon.submissionRequirements ?? {

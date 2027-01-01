@@ -146,7 +146,7 @@ export function PublicProjectsPage() {
       ) : (
         <div className="brutal-grid">
           {projectsQuery.data.map((project, idx) => (
-            <article key={project.id} className="brutal-card">
+            <article key={project.id} className="brutal-card brutal-card--interactive">
               <div className="space-y-3">
                 <ProjectCoverMedia
                   project={project}

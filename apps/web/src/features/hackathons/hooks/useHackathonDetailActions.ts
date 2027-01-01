@@ -30,10 +30,7 @@ export function hackathonTeamToVerificationRow(
     team.members.find((m) => m.role === "leader") ?? team.members[0];
   const leaderName = team.leader?.fullName ?? leaderMember?.user?.fullName;
   const leaderEmail = team.leader?.email ?? leaderMember?.user?.email;
-  const secondaryParts = [
-    leaderName ? `Leader: ${leaderName}` : undefined,
-    team.track ? `Track: ${team.track}` : undefined,
-  ].filter(Boolean);
+  const secondaryParts = [leaderName, team.track].filter(Boolean);
   return {
     id: team.id,
     displayName: team.name,
@@ -47,6 +44,8 @@ export function hackathonTeamToVerificationRow(
     verifiedAt: team.verifiedAt,
     rejectionReason: team.rejectionReason,
     adminNote: team.adminNote,
+    teamStatus: team.status,
+    ...(team.feeAmount != null ? { feeAmount: team.feeAmount } : {}),
     createdAt: team.createdAt,
   };
 }
@@ -73,6 +72,7 @@ interface UseHackathonDetailActionsParams {
   setNonRefundableAccepted: (v: boolean) => void;
   eligibilityConfirmed: boolean;
   setEligibilityConfirmed: (v: boolean) => void;
+  allowedColleges?: string[] | undefined;
   allowedDepartments?: string[] | undefined;
   screenshotFile: File | null;
   setScreenshotFile: (f: File | null) => void;
@@ -132,6 +132,7 @@ export function useHackathonDetailActions(
     setNonRefundableAccepted,
     eligibilityConfirmed,
     setEligibilityConfirmed,
+    allowedColleges = [],
     allowedDepartments = [],
     screenshotFile,
     setScreenshotFile,
@@ -227,17 +228,15 @@ export function useHackathonDetailActions(
 
   const createTeamMutation = useMutation({
     mutationFn: () => {
-      const lockedDepartment =
-        allowedDepartments.length === 1
-          ? (allowedDepartments[0] ?? "")
-          : "";
       const leaderInput = toHackathonLeaderInput(
-        lockedDepartment ? { ...leaderForm, branch: lockedDepartment } : leaderForm,
+        leaderForm,
+        allowedColleges,
+        allowedDepartments,
       );
       const rosterInput = toHackathonTeammateInputs(
-        lockedDepartment
-          ? rosterRows.map((row) => ({ ...row, branch: lockedDepartment }))
-          : rosterRows,
+        rosterRows,
+        allowedColleges,
+        allowedDepartments,
       );
       return apiRequest(`/hackathons/${id ?? ""}/teams`, {
         method: "POST",
@@ -259,13 +258,13 @@ export function useHackathonDetailActions(
       setLeaderForm({
         ...leaderForm,
         phone: "",
-        college: "",
-        ...(allowedDepartments.length === 1
-          ? { branch: allowedDepartments[0] ?? "" }
-          : {}),
+        college: allowedColleges.length === 1 ? (allowedColleges[0] ?? "") : "",
+        department:
+          allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "",
+        branch: "",
       });
       setRosterRows([]);
-      showSuccessToast("Team created.");
+      showSuccessToast("Draft team saved.");
       refresh();
     },
     onError,
@@ -294,6 +293,58 @@ export function useHackathonDetailActions(
       }),
     onSuccess: () => {
       showSuccessToast("Team details updated.");
+      refresh();
+    },
+    onError,
+  });
+
+  const adminUpdateTeamMutation = useMutation({
+    mutationFn: (payload: {
+      teamId: string;
+      name: string;
+      track: string;
+      projectType: HackathonProjectType | "";
+      needsPowerSocket: boolean;
+      leader?: HackathonLeaderInput;
+      roster: HackathonTeammateInput[];
+    }) =>
+      apiRequest(`/hackathons/${id ?? ""}/teams/${payload.teamId}/admin`, {
+        method: "PATCH",
+        body: {
+          name: payload.name,
+          track: payload.track,
+          projectType: payload.projectType || null,
+          needsPowerSocket: payload.needsPowerSocket,
+          ...(payload.leader ? { leader: payload.leader } : {}),
+          roster: payload.roster,
+        },
+      }),
+    onSuccess: () => {
+      showSuccessToast("Team updated by admin.");
+      refresh();
+    },
+    onError,
+  });
+
+  const cancelTeamMutation = useMutation({
+    mutationFn: (teamId: string) =>
+      apiRequest(`/hackathons/${id ?? ""}/teams/${teamId}/cancel`, {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      showSuccessToast("Team cancelled.");
+      refresh();
+    },
+    onError,
+  });
+
+  const deleteTeamMutation = useMutation({
+    mutationFn: (teamId: string) =>
+      apiRequest(`/hackathons/${id ?? ""}/teams/${teamId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      showSuccessToast("Team deleted.");
       refresh();
     },
     onError,
@@ -507,6 +558,18 @@ export function useHackathonDetailActions(
     onError,
   });
 
+  const removeJudgeMutation = useMutation({
+    mutationFn: (userId: string) =>
+      apiRequest(`/hackathons/${id ?? ""}/judges/${userId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      showSuccessToast("Judge removed.");
+      refresh();
+    },
+    onError,
+  });
+
   const evalMutation = useMutation({
     mutationFn: () => {
       if (!evalTarget) throw new Error("No submission selected");
@@ -540,6 +603,9 @@ export function useHackathonDetailActions(
     deleteHackathonMutation,
     createTeamMutation,
     updateTeamMutation,
+    adminUpdateTeamMutation,
+    cancelTeamMutation,
+    deleteTeamMutation,
     registerTeamMutation,
     resubmitPaymentMutation,
     verifyPaymentMutation,
@@ -548,6 +614,7 @@ export function useHackathonDetailActions(
     checkInMutation,
     submitMutation,
     assignJudgeMutation,
+    removeJudgeMutation,
     evalMutation,
   };
 }

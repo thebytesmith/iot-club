@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { AttendanceDto } from "@iot-club/shared";
+import { ClipboardCheck } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/format-date";
+import { buttonClasses } from "../../components/ui/button-classes";
 import {
   Card,
   EmptyState,
@@ -70,8 +72,8 @@ export function MyAttendancePage() {
               </p>
               <p className="mt-1 text-xs text-ink-muted">
                 {query.data.completedRegistrationsCount === 0
-                  ? "No completed registered events yet"
-                  : "Across completed registered events"}
+                  ? "No completed events yet"
+                  : "Across completed events"}
               </p>
             </Card>
             <Card>
@@ -81,6 +83,7 @@ export function MyAttendancePage() {
               <p className="mt-2 text-3xl font-semibold text-ink-primary tabular-nums">
                 {query.data.presentCount}
               </p>
+              <p className="mt-1 text-xs text-ink-muted">Verified check-ins</p>
             </Card>
             <Card>
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
@@ -89,13 +92,26 @@ export function MyAttendancePage() {
               <p className="mt-2 text-3xl font-semibold text-ink-primary tabular-nums">
                 {query.data.completedRegistrationsCount}
               </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Completed event sign-ups
+              </p>
             </Card>
           </div>
 
           {query.data.records.length === 0 ? (
             <EmptyState
+              variant="card"
+              icon={ClipboardCheck}
               title="No attendance records yet"
-              description="Checked-in sessions and workshops will appear here once staff mark your attendance."
+              description="Checked-in sessions and workshops will appear here once organizers mark your attendance."
+              action={
+                <Link
+                  to="/dashboard/events"
+                  className={buttonClasses({ variant: "primary", size: "sm" })}
+                >
+                  Browse Events
+                </Link>
+              }
             />
           ) : (
             <div className="space-y-3">

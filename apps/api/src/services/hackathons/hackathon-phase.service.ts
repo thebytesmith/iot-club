@@ -1,5 +1,6 @@
 import {
   computeProblemStatementsMeta,
+  computeSubmissionWindowMeta,
   type HackathonDto,
   type HackathonStatus,
   type UserRole,
@@ -95,6 +96,9 @@ export function toHackathonDto(
     eligibility: doc.eligibility ?? "open",
     ...(doc.eligibilityLabel ? { eligibilityLabel: doc.eligibilityLabel } : {}),
     ...(doc.eligibilityNote ? { eligibilityNote: doc.eligibilityNote } : {}),
+    ...(doc.allowedColleges.length > 0
+      ? { allowedColleges: doc.allowedColleges }
+      : {}),
     ...(doc.allowedDepartments.length > 0
       ? { allowedDepartments: doc.allowedDepartments }
       : {}),
@@ -176,6 +180,13 @@ export function toHackathonDto(
     ...(doc.submissionRequirements
       ? { submissionRequirements: doc.submissionRequirements }
       : {}),
+    submissionOpenHoursBefore: doc.submissionOpenHoursBefore ?? null,
+    allowSubmissions: doc.allowSubmissions,
+    submissionWindowMeta: computeSubmissionWindowMeta({
+      submissionDeadline: doc.submissionDeadline,
+      submissionOpenHoursBefore: doc.submissionOpenHoursBefore,
+      allowSubmissions: doc.allowSubmissions,
+    }),
     ...(doc.banner?.url && doc.banner.publicId
       ? {
           banner: {

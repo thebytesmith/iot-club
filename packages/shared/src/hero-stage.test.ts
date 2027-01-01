@@ -91,8 +91,17 @@ describe("formatCompactCountdown", () => {
       formatCompactCountdown("2026-12-30T16:00:00.000Z", nowMs),
     ).toBe("2d 4h left");
     expect(
+      formatCompactCountdown("2026-12-30T12:55:00.000Z", nowMs),
+    ).toBe("2d 1h left");
+    expect(
+      formatCompactCountdown("2026-12-30T12:10:00.000Z", nowMs),
+    ).toBe("2d left");
+    expect(
       formatCompactCountdown("2026-12-28T16:18:00.000Z", nowMs),
     ).toBe("4h 18m left");
+    expect(
+      formatCompactCountdown("2026-12-28T16:00:00.000Z", nowMs),
+    ).toBe("4h left");
     expect(
       formatCompactCountdown("2026-12-28T12:00:30.000Z", nowMs),
     ).toBe("< 1m left");

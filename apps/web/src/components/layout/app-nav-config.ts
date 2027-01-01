@@ -50,10 +50,22 @@ const PARTICIPANT_SECTIONS: readonly NavSection[] = [
 
 const MEMBER_CORE_SECTIONS: readonly NavSection[] = [
   {
+    id: "member-main",
+    items: [
+      {
+        to: "/dashboard/member",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        roles: ["member"],
+      },
+    ],
+  },
+  {
     id: "activities",
     title: "Activities",
     items: [
       { to: "/dashboard/events", label: "Events", icon: Calendar },
+      { to: "/dashboard/hackathons", label: "Hackathons", icon: Terminal },
       {
         to: "/dashboard/registrations",
         label: "My Registrations",
@@ -66,18 +78,28 @@ const MEMBER_CORE_SECTIONS: readonly NavSection[] = [
         icon: CheckSquare,
         roles: ["member"],
       },
-      { to: "/dashboard/hackathons", label: "Hackathons", icon: Terminal },
+      {
+        to: "/dashboard/projects",
+        label: "Projects",
+        icon: FolderGit2,
+        roles: ["core"],
+      },
     ],
   },
   {
     id: "club-growth",
     title: "Club & Growth",
     items: [
-      { to: "/dashboard/projects", label: "Projects", icon: FolderGit2 },
+      {
+        to: "/dashboard/projects",
+        label: "Projects",
+        icon: FolderGit2,
+        roles: ["member"],
+      },
       { to: "/dashboard/points", label: "Points & Leaderboard", icon: Award },
       {
         to: "/dashboard/announcements",
-        label: "Announcements & Inbox",
+        label: "Announcements",
         icon: Megaphone,
       },
     ],
@@ -113,7 +135,7 @@ const ADMIN_SECTIONS: readonly NavSection[] = [
       { to: "/dashboard/points", label: "Points & Leaderboard", icon: Award },
       {
         to: "/dashboard/announcements",
-        label: "Announcements & Inbox",
+        label: "Announcements",
         icon: Megaphone,
       },
     ],
@@ -163,6 +185,12 @@ export function getInitials(fullName: string): string {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return (parts[0] ?? "?").slice(0, 2).toUpperCase();
   return `${parts[0]?.[0] ?? ""}${parts[parts.length - 1]?.[0] ?? ""}`.toUpperCase();
+}
+
+export function getDefaultDashboardPath(role?: UserRole): string {
+  if (role === "participant") return "/dashboard/participant";
+  if (role === "member") return "/dashboard/member";
+  return "/dashboard/events";
 }
 
 export function getVisibleSidebarSections(

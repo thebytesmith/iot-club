@@ -82,6 +82,7 @@
   --portal-shadow-label: hsl(0 0% 0% / 0.55);
   --portal-backdrop: hsl(0 0% 0% / 0.72);
   --portal-yellow-tint: hsl(50 100% 50% / 0.45);
+  --shadow-ink: rgba(24, 24, 27, 0.9);
 
   --portal-font-display: "Jersey 25", sans-serif;
   --portal-font-display-alt: "Jersey 15", sans-serif;
@@ -276,7 +277,8 @@
   --border-strong: #1C1917;
   --border-subtle: #DDD6C8;
   --border-default: var(--border-strong);
-  --shadow-hard: #1C1917;
+  --shadow-ink: rgba(24, 24, 27, 0.9);
+  --shadow-hard: var(--shadow-ink);
   --nav-active-bg: #E6D5C3;
 
   --cta-primary-bg: #B4CEB3;
@@ -311,6 +313,10 @@
   --status-info-bg: var(--badge-lavender);
   --status-info-border: var(--border-strong);
   --status-info-text: var(--badge-text);
+
+  --kpi-success-text: #065F46;
+  --kpi-warning-text: #92400E;
+  --kpi-danger-text: #9F1239;
 
   /* Backwards-compatible --dash-* aliases */
   --dash-bg-canvas: var(--bg-canvas);
@@ -447,7 +453,8 @@
   --border-strong: #2F3542;
   --border-subtle: #282E3A;
   --border-default: var(--border-strong);
-  --shadow-hard: #0B0D10;
+  --shadow-ink: rgba(9, 11, 16, 0.85);
+  --shadow-hard: var(--shadow-ink);
   --nav-active-bg: #2B313C;
 
   --cta-primary-bg: #8FB392;
@@ -469,6 +476,10 @@
   --accent-hover: #7FA582;
   --accent-soft: var(--nav-active-bg);
   --accent-text: var(--text-primary);
+
+  --kpi-success-text: #6EE7B7;
+  --kpi-warning-text: #FCD34D;
+  --kpi-danger-text: #FDA4AF;
 
   --dash-danger-text-on-surface: #F4D6DA;
   --dash-badge-neutral: #252B38;

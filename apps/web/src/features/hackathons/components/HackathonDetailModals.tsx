@@ -117,6 +117,7 @@ export function HackathonDetailModals({
 
       <PaymentVerificationModals
         entityNoun="team leader"
+        referenceLabel="UPI Reference Number"
         screenshotTarget={screenshotTarget}
         onCloseScreenshot={onCloseScreenshot}
         onPrevScreenshot={onPrevScreenshot}

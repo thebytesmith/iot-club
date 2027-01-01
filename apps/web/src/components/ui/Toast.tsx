@@ -89,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div
                 key={toast.id}
                 role={isSuccess ? "status" : "alert"}
-                className={`pointer-events-auto flex items-start justify-between gap-3 rounded-lg border p-4 shadow-lg ${
+                className={`pointer-events-auto flex items-start justify-between gap-3 rounded-lg border-[1.5px] p-4 shadow-[4px_4px_0_0_var(--shadow-ink)] ${
                   isSuccess
                     ? "border-success-border bg-success-bg"
                     : "border-danger-border bg-danger-bg"

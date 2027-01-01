@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Calendar, ExternalLink, MapPin, Users } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
-import { formatDateTime } from "../../lib/format-date";
+import { formatDateTime, formatScheduleRange } from "../../lib/format-date";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
 import type { HackathonDetailResponse } from "../shared/query-types";
 import { HackathonMyTeamCard } from "../hackathons/components/HackathonMyTeamCard";
@@ -153,7 +153,6 @@ export function PublicHackathonDetailPage({
                 <span className="brutal-pill brutal-pill--yellow">
                   {formatStatusTitleCase(data.hackathon.status)}
                 </span>
-                <span className="brutal-pill">Hackathon</span>
                 <span className="brutal-pill">
                   {getEligibilityDisplayLabel(data.hackathon)}
                 </span>
@@ -365,14 +364,45 @@ export function PublicHackathonDetailPage({
             <div className="brutal-card">
               <h2 className="brutal-card__title">Schedule</h2>
               <div className="brutal-card__meta tabular-nums">
-                <div className="brutal-card__meta-row">
-                  <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Starts: {formatDateTime(data.hackathon.startsAt)}</span>
-                </div>
-                <div className="brutal-card__meta-row">
-                  <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Ends: {formatDateTime(data.hackathon.endsAt)}</span>
-                </div>
+                {(() => {
+                  const range = formatScheduleRange(
+                    data.hackathon.startsAt,
+                    data.hackathon.endsAt,
+                  );
+                  if (range.isSameDay && range.secondary) {
+                    return (
+                      <div className="brutal-card__meta-row">
+                        <Calendar
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {range.primary}, {range.secondary}
+                        </span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <>
+                      <div className="brutal-card__meta-row">
+                        <Calendar
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Starts: {formatDateTime(data.hackathon.startsAt)}
+                        </span>
+                      </div>
+                      <div className="brutal-card__meta-row">
+                        <Calendar
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Ends: {formatDateTime(data.hackathon.endsAt)}</span>
+                      </div>
+                    </>
+                  );
+                })()}
                 <div className="brutal-card__meta-row">
                   <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -468,11 +498,30 @@ export function PublicHackathonDetailPage({
                   ) : null}
                   {data.hackathon.contactInfo.phone ? (
                     <p className="tabular-nums">
-                      {data.hackathon.contactInfo.phone}
+                      <a
+                        href={`tel:${data.hackathon.contactInfo.phone.replace(/\s+/g, "")}`}
+                        className="hover:underline"
+                      >
+                        {data.hackathon.contactInfo.phone}
+                      </a>
                     </p>
                   ) : null}
                   {data.hackathon.contactInfo.socialHandle ? (
-                    <p>{data.hackathon.contactInfo.socialHandle}</p>
+                    data.hackathon.contactInfo.socialHandle.trim().startsWith("@") ? (
+                      <p>
+                        <a
+                          href={`https://instagram.com/${data.hackathon.contactInfo.socialHandle.trim().slice(1)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 hover:underline"
+                        >
+                          {data.hackathon.contactInfo.socialHandle.trim()}
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      </p>
+                    ) : (
+                      <p>{data.hackathon.contactInfo.socialHandle}</p>
+                    )
                   ) : null}
                 </div>
               </div>
