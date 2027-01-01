@@ -80,6 +80,39 @@ describe("MaintenancePage", () => {
     );
   });
 
+  it("falls back to DB maintenance fields from /home-config when rendered without props", async () => {
+    mockUseAuth.mockReturnValue({ user: null, logout: vi.fn() });
+    const futureIso = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            config: {
+              socialLinks: [],
+              maintenance: {
+                enabled: true,
+                title: "DB Maintenance Title",
+                message: "DB Maintenance Message",
+                startsAt: null,
+                expectedReturnAt: futureIso,
+              },
+            },
+            featuredProjects: [],
+          },
+          meta: { requestId: "req-maint" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    renderMaintenance();
+
+    expect(await screen.findByText("DB Maintenance Title")).toBeInTheDocument();
+    expect(screen.getByText("DB Maintenance Message")).toBeInTheDocument();
+    expect(screen.getByText(/expected back:/i)).toBeInTheDocument();
+  });
+
   it("renders quiet status strip when expectedReturnAt is unset or in the past", () => {
     mockUseAuth.mockReturnValue({ user: null, logout: vi.fn() });
     const pastIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
