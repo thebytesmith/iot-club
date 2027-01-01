@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
 import { formatCompactCountdown, type HackathonDto } from "@iot-club/shared";
 import { ArrowRight, Calendar, Clock, MapPin, Users } from "lucide-react";
-import heroPixelSky from "../../../../assets/hack-the-things/hero-pixel-sky.png";
-import hackTheThingsLogo from "../../../../assets/hack-the-things/hack-the-things-logo.png";
+import heroPixelSky from "../../../../assets/hack-the-things/hero-pixel-sky.webp";
+import hackTheThingsLogo from "../../../../assets/hack-the-things/hack-the-things-logo.webp";
 import { formatDateTime } from "../../../../lib/format-date";
 import { PortalLogo } from "../../../portal/PortalLogo";
 

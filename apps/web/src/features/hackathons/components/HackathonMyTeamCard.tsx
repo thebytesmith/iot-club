@@ -1,11 +1,22 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type {
   HackathonTeamDto,
   HackathonTeamRosterEntryDto,
 } from "@iot-club/shared";
-import { ArrowRight, CheckCircle2, Lock, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Lock,
+  Users,
+} from "lucide-react";
+import { formatDateTime } from "../../../lib/format-date";
 import { statusTone } from "../../../lib/status-tone";
 import { useToast } from "../../../components/ui/toast-context";
+import { buttonClasses } from "../../../components/ui/button-classes";
 import { CopyButton } from "../../../components/ui/CopyButton";
 import { Card, StatusBadge } from "../../../components/ui/Primitives";
 import { getPaymentStatusDisplay } from "../../../utils/paymentStatus";
@@ -37,6 +48,7 @@ export function HackathonMyTeamCard({
 }) {
   const { showSuccessToast } = useToast();
   const isPortal = variant === "portal";
+  const [rosterOpen, setRosterOpen] = useState(isPortal);
   const teamStatusLabel =
     requiresPayment && team.paymentStatus !== "confirmed"
       ? team.status === "registered"
@@ -88,20 +100,27 @@ export function HackathonMyTeamCard({
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <div className="flex items-center gap-2">
-            <Users
-              className="h-4 w-4 shrink-0 text-ink-secondary"
-              aria-hidden="true"
-            />
-            <h2
-              className={
-                isPortal
-                  ? "font-mono text-base font-bold text-ink-primary"
-                  : "text-sm font-semibold text-ink-primary"
-              }
-            >
-              My Team: {team.name}
-            </h2>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Users
+                className="h-4 w-4 shrink-0 text-ink-secondary"
+                aria-hidden="true"
+              />
+              <h2
+                className={
+                  isPortal
+                    ? "font-mono text-base font-bold text-ink-primary"
+                    : "text-sm font-semibold text-ink-primary"
+                }
+              >
+                My Team: {team.name}
+              </h2>
+            </div>
+            {team.hackathonTitle ? (
+              <p className="pl-6 text-xs text-ink-secondary">
+                {team.hackathonTitle}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -142,21 +161,17 @@ export function HackathonMyTeamCard({
                   </StatusBadge>
                 ) : null}
                 {team.track ? (
-                  <StatusBadge tone="accent">{team.track}</StatusBadge>
+                  <StatusBadge tone="neutral">{team.track}</StatusBadge>
                 ) : null}
                 {team.projectType ? (
                   <StatusBadge tone="neutral">{team.projectType}</StatusBadge>
                 ) : null}
                 {team.needsPowerSocket ? (
-                  <StatusBadge tone="warning">Power Socket</StatusBadge>
+                  <StatusBadge tone="neutral">Power Socket</StatusBadge>
                 ) : null}
               </>
             )}
           </div>
-
-          {team.hackathonTitle ? (
-            <p className="text-xs text-ink-secondary">{team.hackathonTitle}</p>
-          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -178,7 +193,7 @@ export function HackathonMyTeamCard({
               className={
                 isPortal
                   ? "brutal-btn brutal-btn--secondary whitespace-nowrap shrink-0"
-                  : "inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-primary hover:bg-subtle"
+                  : buttonClasses({ variant: "secondary", size: "sm" })
               }
             >
               {editLabel}
@@ -190,7 +205,7 @@ export function HackathonMyTeamCard({
               className={
                 isPortal
                   ? "brutal-btn whitespace-nowrap shrink-0"
-                  : "inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-ink-inverse hover:bg-accent-hover"
+                  : buttonClasses({ variant: "primary", size: "sm" })
               }
             >
               {actionLabel}
@@ -199,6 +214,25 @@ export function HackathonMyTeamCard({
           ) : null}
         </div>
       </div>
+
+      {team.status === "registered" &&
+      team.hasSubmitted === false &&
+      team.submissionDeadline &&
+      Date.now() > new Date(team.submissionDeadline).getTime() ? (
+        <div
+          className={`flex items-center gap-2 px-3 py-2 text-xs text-danger-text ${
+            isPortal
+              ? "border-2 border-dark bg-danger-bg font-mono"
+              : "rounded border border-danger-border bg-danger-bg"
+          }`}
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            You are late: the submission deadline has passed and your team has
+            not submitted.
+          </span>
+        </div>
+      ) : null}
 
       {isRegistrationLocked ? (
         <div
@@ -221,14 +255,14 @@ export function HackathonMyTeamCard({
             isPortal ? "border-2 border-dark bg-surface px-3 py-2" : ""
           }`}
         >
-          <span className="font-bold">UPI Transaction ID:</span>
+          <span className="font-bold">UPI Reference Number:</span>
           <span>{team.utrNumber}</span>
           <CopyButton
             value={team.utrNumber}
-            label="Copy UPI Transaction ID"
+            label="Copy UPI Reference Number"
             className={isPortal ? "rounded-none border-2 border-dark" : ""}
             onCopied={() => {
-              showSuccessToast("UPI Transaction ID copied.");
+              showSuccessToast("UPI Reference Number copied.");
             }}
           />
         </div>
@@ -254,8 +288,9 @@ export function HackathonMyTeamCard({
         </p>
       ) : (
         <p className="text-xs text-ink-secondary">
-          Team status is forming. Review your roster and finalize registration
-          before registration closes.
+          {team.registrationClosesAt
+            ? `Draft saved — complete your roster and payment before ${formatDateTime(team.registrationClosesAt)}.`
+            : "Draft saved — complete your roster and payment before registration closes."}
         </p>
       )}
 
@@ -268,71 +303,112 @@ export function HackathonMyTeamCard({
       ) : null}
 
       <div
-        className={`space-y-1.5 bg-surface p-3 ${
-          isPortal ? "border-2 border-dark" : "rounded-md border border-line"
+        className={`bg-surface ${
+          isPortal ? "border-2 border-dark p-3" : "rounded-md border border-line"
         }`}
       >
-        <p className="font-mono text-xs font-bold text-ink-primary">
-          Team Roster ({roster.length} member{roster.length === 1 ? "" : "s"})
-        </p>
-        <div className="divide-y divide-line">
-          {roster.map((member) => (
-            <div key={member.id} className="space-y-1 py-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-ink-primary">
-                  {member.fullName}
-                </span>
-                {isPortal ? (
-                  <span
-                    className={`brutal-pill whitespace-nowrap shrink-0 ${
-                      member.role === "leader" ? "brutal-pill--yellow" : ""
-                    }`}
-                  >
-                    {member.role === "leader" ? "Leader" : "Teammate"}
-                  </span>
-                ) : (
-                  <StatusBadge
-                    tone={member.role === "leader" ? "accent" : "neutral"}
-                  >
-                    {member.role === "leader" ? "Leader" : "Teammate"}
-                  </StatusBadge>
-                )}
-                {member.checkedIn ? (
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap text-success-text">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Checked in
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-ink-secondary">
-                {member.enrollmentNumber ? (
-                  <span className="tabular-nums">
-                    {member.enrollmentNumber}
-                  </span>
-                ) : null}
-                {member.email ? (
-                  <span className="break-all">{member.email}</span>
-                ) : null}
-                {member.phone ? (
-                  <span className="tabular-nums">{member.phone}</span>
-                ) : null}
-                {member.college ? <span>{member.college}</span> : null}
-                {member.branch ? <span>{member.branch}</span> : null}
-                {member.year != null ? (
-                  <span>Year {member.year}</span>
-                ) : null}
-                {!member.enrollmentNumber &&
-                !member.email &&
-                !member.phone &&
-                !member.college &&
-                !member.branch &&
-                member.year == null ? (
-                  <span>Details on file</span>
-                ) : null}
-              </div>
+        {isPortal ? (
+          <p className="mb-1.5 font-mono text-xs font-bold text-ink-primary">
+            Team Roster ({roster.length} member{roster.length === 1 ? "" : "s"})
+          </p>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={rosterOpen}
+            onClick={() => {
+              setRosterOpen((prev) => !prev);
+            }}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-subtle/60"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink-primary">
+                Team Roster ({roster.length} member
+                {roster.length === 1 ? "" : "s"})
+              </p>
+              {!rosterOpen && roster.length > 0 ? (
+                <p className="truncate text-xs text-ink-muted">
+                  {roster.map((m) => m.fullName).join(", ")}
+                </p>
+              ) : null}
             </div>
-          ))}
-        </div>
+            {rosterOpen ? (
+              <ChevronUp
+                className="h-4 w-4 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        )}
+
+        {rosterOpen ? (
+          <div
+            className={`divide-y divide-line ${
+              isPortal ? "" : "border-t border-line px-3"
+            }`}
+          >
+            {roster.map((member) => (
+              <div key={member.id} className="space-y-1 py-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-ink-primary">
+                    {member.fullName}
+                  </span>
+                  {isPortal ? (
+                    <span
+                      className={`brutal-pill whitespace-nowrap shrink-0 ${
+                        member.role === "leader" ? "brutal-pill--yellow" : ""
+                      }`}
+                    >
+                      {member.role === "leader" ? "Leader" : "Teammate"}
+                    </span>
+                  ) : (
+                    <StatusBadge
+                      tone={member.role === "leader" ? "accent" : "neutral"}
+                    >
+                      {member.role === "leader" ? "Leader" : "Teammate"}
+                    </StatusBadge>
+                  )}
+                  {member.checkedIn ? (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-success-text">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Checked in
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-secondary">
+                  {(() => {
+                    const parts: string[] = [];
+                    if (member.enrollmentNumber) parts.push(member.enrollmentNumber);
+                    if (member.email) parts.push(member.email);
+                    if (member.phone) parts.push(member.phone);
+                    if (member.branch) parts.push(member.branch);
+                    if (member.year != null) parts.push(`Year ${member.year}`);
+                    if (parts.length === 0) {
+                      return <span>Details on file</span>;
+                    }
+                    return parts.map((part, idx) => (
+                      <span
+                        key={`${member.id}-${idx}`}
+                        className="inline-flex items-center gap-2"
+                      >
+                        {idx > 0 ? (
+                          <span className="text-ink-muted" aria-hidden="true">
+                            &middot;
+                          </span>
+                        ) : null}
+                        <span className="break-all tabular-nums">{part}</span>
+                      </span>
+                    ));
+                  })()}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

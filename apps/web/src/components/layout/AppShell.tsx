@@ -211,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     role="menu"
                     aria-label="Account menu"
                     onKeyDown={handleMenuKeyDown}
-                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md border border-line-strong bg-surface py-1 shadow-lg"
+                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md border-[1.5px] border-line-strong bg-surface py-1 shadow-[4px_4px_0_0_var(--shadow-ink)]"
                   >
                     <Link
                       ref={(el) => {
@@ -349,7 +349,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <footer className="dashboard-theme__footer py-4">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-2 px-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6">
-          <span>IoT Club - School Of Instrumentation</span>
+          <span>IoT Club - School of Instrumentation</span>
         </div>
       </footer>
     </div>

@@ -162,6 +162,10 @@ export async function updateEvent(
         event.eligibilityNote = input.eligibilityNote;
       }
     }
+    if (input.allowedColleges !== undefined) {
+      event.allowedColleges =
+        input.allowedColleges === null ? [] : input.allowedColleges;
+    }
     if (input.allowedDepartments !== undefined) {
       event.allowedDepartments =
         input.allowedDepartments === null ? [] : input.allowedDepartments;

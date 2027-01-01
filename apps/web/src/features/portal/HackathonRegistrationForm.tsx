@@ -22,6 +22,8 @@ import {
   HackathonLeaderSection,
   HackathonRosterEditor,
   buildLeaderFormState,
+  emptyRosterRow,
+  getHackathonFinalizationBlockers,
   isLeaderFormValid,
   isRosterRowsValid,
   toHackathonLeaderInput,
@@ -34,7 +36,8 @@ import { TeamScreenshotPicker } from "../hackathons/components/HackathonTeamRost
 function buildInitialRosterRows(
   minTeamSize: number,
   existingTeam?: HackathonTeamDto,
-  defaultBranch = "",
+  defaultDepartment = "",
+  defaultCollege = "",
 ): RosterFormRow[] {
   if (existingTeam) {
     const teammates = existingTeam.roster
@@ -44,34 +47,29 @@ function buildInitialRosterRows(
         enrollmentNumber: m.enrollmentNumber ?? "",
         email: m.email ?? "",
         phone: m.phone ?? "",
-        college: m.college ?? "",
-        branch: defaultBranch || (m.branch ?? ""),
+        college: defaultCollege || (m.college ?? ""),
+        department: defaultDepartment || (m.department ?? ""),
+        branch: m.branch ?? "",
         year: m.year != null ? String(m.year) : "",
       }));
     const needed = Math.max(0, minTeamSize - 1 - teammates.length);
     return [
       ...teammates,
-      ...Array.from({ length: needed }, () => ({
-        fullName: "",
-        enrollmentNumber: "",
-        email: "",
-        phone: "",
-        college: "",
-        branch: defaultBranch,
-        year: "",
-      })),
+      ...Array.from({ length: needed }, () =>
+        emptyRosterRow(
+          defaultDepartment ? [defaultDepartment] : [],
+          defaultCollege ? [defaultCollege] : [],
+        ),
+      ),
     ];
   }
   const initialTeammates = Math.max(0, minTeamSize - 1);
-  return Array.from({ length: initialTeammates }, () => ({
-    fullName: "",
-    enrollmentNumber: "",
-    email: "",
-    phone: "",
-    college: "",
-    branch: defaultBranch,
-    year: "",
-  }));
+  return Array.from({ length: initialTeammates }, () =>
+    emptyRosterRow(
+      defaultDepartment ? [defaultDepartment] : [],
+      defaultCollege ? [defaultCollege] : [],
+    ),
+  );
 }
 
 export function HackathonRegistrationForm({
@@ -96,7 +94,10 @@ export function HackathonRegistrationForm({
     (_, idx) => minSize + idx,
   );
 
+  const allowedColleges = hackathon.allowedColleges ?? [];
   const allowedDepartments = hackathon.allowedDepartments ?? [];
+  const lockedCollege =
+    allowedColleges.length === 1 ? (allowedColleges[0] ?? "") : "";
   const lockedDepartment =
     allowedDepartments.length === 1 ? (allowedDepartments[0] ?? "") : "";
   const needsEligibilityConfirm = hasSpecificEligibility(hackathon);
@@ -106,17 +107,23 @@ export function HackathonRegistrationForm({
     minSize,
     existingTeam,
     lockedDepartment,
+    lockedCollege,
   );
 
   const [teamName, setTeamName] = useState(existingTeam?.name ?? "");
   const [teamCollege, setTeamCollege] = useState(
-    existingLeader?.college ?? "",
+    lockedCollege || (existingLeader?.college ?? ""),
   );
   const [selectedSize, setSelectedSize] = useState(
     Math.min(maxSize, Math.max(minSize, initialRows.length + 1)),
   );
   const [leaderForm, setLeaderForm] = useState<LeaderFormState>(() =>
-    buildLeaderFormState(profileUser, existingLeader, allowedDepartments),
+    buildLeaderFormState(
+      profileUser,
+      existingLeader,
+      allowedDepartments,
+      allowedColleges,
+    ),
   );
   const [rosterRows, setRosterRows] = useState<RosterFormRow[]>(initialRows);
   const requestedTrack = searchParams.get("track") ?? "";
@@ -144,15 +151,9 @@ export function HackathonRegistrationForm({
       if (prev.length > targetTeammates) return prev.slice(0, targetTeammates);
       return [
         ...prev,
-        ...Array.from({ length: targetTeammates - prev.length }, () => ({
-          fullName: "",
-          enrollmentNumber: "",
-          email: "",
-          phone: "",
-          college: "",
-          branch: lockedDepartment,
-          year: "",
-        })),
+        ...Array.from({ length: targetTeammates - prev.length }, () =>
+          emptyRosterRow(allowedDepartments, allowedColleges),
+        ),
       ];
     });
   };
@@ -163,11 +164,19 @@ export function HackathonRegistrationForm({
         tracks.length > 0
           ? selectedTrack.trim()
           : existingTeam?.track || "Open";
-      const leaderInput = toHackathonLeaderInput({
-        ...leaderForm,
-        college: leaderForm.college.trim() || teamCollege.trim(),
-      });
-      const teammateInputs = toHackathonTeammateInputs(rosterRows);
+      const leaderInput = toHackathonLeaderInput(
+        {
+          ...leaderForm,
+          college: leaderForm.college.trim() || teamCollege.trim(),
+        },
+        allowedColleges,
+        allowedDepartments,
+      );
+      const teammateInputs = toHackathonTeammateInputs(
+        rosterRows,
+        allowedColleges,
+        allowedDepartments,
+      );
 
       const registerTeam = async (teamId: string) => {
         const trimmedUtr = utrNumber.trim();
@@ -283,12 +292,13 @@ export function HackathonRegistrationForm({
         leaderForm,
         hackathon.eligibility,
         allowedDepartments,
+        allowedColleges,
       )
     ) {
       pushErrorToast({
         message: isEnrollmentRequired(hackathon.eligibility)
-          ? "Complete all required leader fields including enrollment number and 10-digit phone."
-          : "Complete all required leader fields including 10-digit phone.",
+          ? "Complete all required leader fields including enrollment number and 10-digit mobile."
+          : "Complete all required leader fields including 10-digit mobile.",
       });
       return;
     }
@@ -298,6 +308,7 @@ export function HackathonRegistrationForm({
         rosterRows,
         hackathon.eligibility,
         allowedDepartments,
+        allowedColleges,
       )
     ) {
       pushErrorToast({
@@ -435,6 +446,7 @@ export function HackathonRegistrationForm({
           onChange={setLeaderForm}
           profileUser={profileUser}
           eligibility={hackathon.eligibility}
+          allowedColleges={allowedColleges}
           allowedDepartments={allowedDepartments}
           disabled={submitMutation.isPending}
         />
@@ -456,6 +468,7 @@ export function HackathonRegistrationForm({
             minTeamSize={selectedSize}
             maxTeamSize={selectedSize}
             eligibility={hackathon.eligibility}
+            allowedColleges={allowedColleges}
             allowedDepartments={allowedDepartments}
             disabled={submitMutation.isPending}
           />
@@ -580,8 +593,8 @@ export function HackathonRegistrationForm({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
-              label="UPI Transaction ID *"
-              placeholder="12-digit UPI Transaction ID"
+              label="UPI Reference Number *"
+              placeholder="12-digit UPI Reference Number"
               inputMode="numeric"
               maxLength={12}
               value={utrNumber}
@@ -656,23 +669,62 @@ export function HackathonRegistrationForm({
           </span>
         </label>
 
-        <Button
-          type="submit"
-          variant="primary"
-          className="w-full"
-          disabled={
-            submitMutation.isPending ||
-            (needsEligibilityConfirm && !eligibilityConfirmed)
-          }
-        >
-          {submitMutation.isPending
-            ? isEditMode
-              ? "Saving Changes..."
-              : "Registering Team..."
-            : isEditMode
-              ? "Save Changes"
-              : "Register Team"}
-        </Button>
+        {(() => {
+          const blockers = getHackathonFinalizationBlockers({
+            teamName,
+            track: tracks.length > 0 ? selectedTrack : existingTeam?.track || "Open",
+            minTeamSize: minSize,
+            maxTeamSize: maxSize,
+            eligibility: hackathon.eligibility,
+            allowedColleges,
+            allowedDepartments,
+            leader: leaderForm,
+            rows: rosterRows,
+            needsEligibilityConfirm,
+            eligibilityConfirmed,
+            requiresPayment: hackathon.requiresPayment,
+            nonRefundableAccepted,
+            utrNumber,
+            hasScreenshot: Boolean(
+              screenshotFile || existingTeam?.paymentScreenshotUrl,
+            ),
+          });
+          return (
+            <>
+              {blockers.length > 0 ? (
+                <div className="rounded-md border border-line bg-subtle p-3 text-xs">
+                  <p className="font-semibold text-ink-primary">
+                    Complete before submitting:
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-secondary">
+                    {blockers.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                disabled={
+                  submitMutation.isPending ||
+                  blockers.length > 0 ||
+                  !accuracyConfirmed ||
+                  !rulesAccepted
+                }
+              >
+                {submitMutation.isPending
+                  ? isEditMode
+                    ? "Saving Changes..."
+                    : "Registering Team..."
+                  : isEditMode
+                    ? "Save Changes"
+                    : "Register Team"}
+              </Button>
+            </>
+          );
+        })()}
       </section>
     </form>
   );

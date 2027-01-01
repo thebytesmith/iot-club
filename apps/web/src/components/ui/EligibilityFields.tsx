@@ -1,8 +1,12 @@
+import { useState, type KeyboardEvent } from "react";
+import { Plus, X } from "lucide-react";
 import {
 	CANONICAL_ELIGIBILITY_TIERS,
+	normalizeEligibilityScope,
+	parseAllowedDefaultsInput,
 	type EligibilityTier,
 } from "@iot-club/shared";
-import { Input, Select, Textarea } from "./Primitives";
+import { Button, Input, Select, Textarea } from "./Primitives";
 
 const TIER_LABELS: Record<string, string> = {
 	open: "Open to All",
@@ -11,6 +15,98 @@ const TIER_LABELS: Record<string, string> = {
 	members_only: "Club Members Only",
 };
 
+function DefaultsChipInput({
+	label,
+	placeholder,
+	hint,
+	values,
+	onChange,
+	error,
+}: {
+	label: string;
+	placeholder: string;
+	hint: string;
+	values: string[];
+	onChange: (next: string[]) => void;
+	error?: string | undefined;
+}) {
+	const [draft, setDraft] = useState("");
+
+	const commitDraft = (raw: string) => {
+		const parsed = parseAllowedDefaultsInput(raw);
+		if (parsed.length === 0) return;
+		const next = Array.from(new Set([...values, ...parsed]));
+		onChange(next);
+		setDraft("");
+	};
+
+	const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "Enter" || e.key === ";") {
+			e.preventDefault();
+			commitDraft(draft);
+		}
+	};
+
+	return (
+		<div className="space-y-1.5">
+			<div className="flex items-end gap-2">
+				<div className="flex-1">
+					<Input
+						label={label}
+						placeholder={placeholder}
+						error={error}
+						value={draft}
+						onChange={(e) => {
+							setDraft(e.target.value);
+						}}
+						onKeyDown={handleKeyDown}
+						onBlur={() => {
+							if (draft.trim()) {
+								commitDraft(draft);
+							}
+						}}
+					/>
+				</div>
+				<Button
+					type="button"
+					size="sm"
+					variant="secondary"
+					disabled={!draft.trim()}
+					onClick={() => {
+						commitDraft(draft);
+					}}
+				>
+					<Plus className="h-3.5 w-3.5" aria-hidden="true" />
+					Add
+				</Button>
+			</div>
+			{values.length > 0 ? (
+				<div className="flex flex-wrap gap-1.5">
+					{values.map((item) => (
+						<span
+							key={item}
+							className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-0.5 text-xs text-ink-primary"
+						>
+							<span>{item}</span>
+							<button
+								type="button"
+								aria-label={`Remove ${item}`}
+								onClick={() => {
+									onChange(values.filter((v) => v !== item));
+								}}
+								className="rounded p-0.5 text-ink-muted hover:text-ink-primary"
+							>
+								<X className="h-3 w-3" aria-hidden="true" />
+							</button>
+						</span>
+					))}
+				</div>
+			) : null}
+			<p className="text-xs text-ink-muted">{hint}</p>
+		</div>
+	);
+}
+
 export interface EligibilityFieldsProps {
 	eligibility: EligibilityTier;
 	onEligibilityChange: (value: EligibilityTier) => void;
@@ -18,12 +114,15 @@ export interface EligibilityFieldsProps {
 	onEligibilityLabelChange: (value: string) => void;
 	eligibilityNote: string;
 	onEligibilityNoteChange: (value: string) => void;
-	allowedDepartmentsText: string;
-	onAllowedDepartmentsTextChange: (value: string) => void;
+	allowedColleges: string[];
+	onAllowedCollegesChange: (value: string[]) => void;
+	allowedDepartments: string[];
+	onAllowedDepartmentsChange: (value: string[]) => void;
 	errors?: {
 		eligibility?: string | undefined;
 		eligibilityLabel?: string | undefined;
 		eligibilityNote?: string | undefined;
+		allowedColleges?: string | undefined;
 		allowedDepartments?: string | undefined;
 	};
 }
@@ -35,10 +134,14 @@ export function EligibilityFields({
 	onEligibilityLabelChange,
 	eligibilityNote,
 	onEligibilityNoteChange,
-	allowedDepartmentsText,
-	onAllowedDepartmentsTextChange,
+	allowedColleges,
+	onAllowedCollegesChange,
+	allowedDepartments,
+	onAllowedDepartmentsChange,
 	errors,
 }: EligibilityFieldsProps) {
+	const scope = normalizeEligibilityScope(eligibility);
+
 	return (
 		<div className="space-y-3 rounded-lg border border-line bg-subtle p-3">
 			<p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
@@ -90,24 +193,43 @@ export function EligibilityFields({
 				}}
 			/>
 
-			<Input
-				label={
-					eligibility === "department_only"
-						? "Allowed Departments *"
-						: "Allowed Departments (Optional)"
-				}
-				placeholder="e.g. School of Instrumentation (SOI)"
-				hint={
-					eligibility === "department_only"
-						? "Enter 1 department to auto-fill and lock the field, or separate multiple departments with commas for a dropdown. Avoid commas inside a single department name."
-						: "Leave blank for any department. Enter 1 to auto-fill and lock, or separate multiple departments with commas for a dropdown (avoid commas inside a single name)."
-				}
-				error={errors?.allowedDepartments}
-				value={allowedDepartmentsText}
-				onChange={(e) => {
-					onAllowedDepartmentsTextChange(e.target.value);
-				}}
-			/>
+			<div className="space-y-3 rounded-md border border-line bg-surface/60 p-3">
+				<p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+					Defaults
+				</p>
+				<DefaultsChipInput
+					label={
+						scope === "department_only" || scope === "college_only"
+							? "Allowed Colleges *"
+							: "Allowed Colleges (Optional)"
+					}
+					placeholder="Type a college name (e.g. DAVV) and press Enter"
+					hint={
+						scope === "department_only" || scope === "college_only"
+							? "Required. Enter 1 college to auto-fill and lock the field, or 2+ for a dropdown. Commas inside a name are preserved."
+							: "Optional. Leave blank for free text, enter 1 to auto-fill and lock, or 2+ for a dropdown."
+					}
+					values={allowedColleges}
+					onChange={onAllowedCollegesChange}
+					error={errors?.allowedColleges}
+				/>
+				<DefaultsChipInput
+					label={
+						scope === "department_only"
+							? "Allowed Departments *"
+							: "Allowed Departments (Optional)"
+					}
+					placeholder="Type a department name (e.g. School of Instrumentation (SOI)) and press Enter"
+					hint={
+						scope === "department_only"
+							? "Required for Department Only. Enter 1 department to auto-fill and lock, or 2+ for a dropdown. Commas inside a name are preserved."
+							: "Optional. Leave blank for free text, enter 1 to auto-fill and lock, or 2+ for a dropdown."
+					}
+					values={allowedDepartments}
+					onChange={onAllowedDepartmentsChange}
+					error={errors?.allowedDepartments}
+				/>
+			</div>
 		</div>
 	);
 }

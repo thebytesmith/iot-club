@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-	parseAllowedDepartmentsInput,
+	normalizeEligibilityScope,
 	type EventContactInfoDto,
 	type HackathonDto,
 	type HackathonEligibility,
@@ -88,7 +88,12 @@ export function HackathonFormModal({
 	const [eligibility, setEligibility] = useState<HackathonEligibility>("open");
 	const [eligibilityLabel, setEligibilityLabel] = useState("");
 	const [eligibilityNote, setEligibilityNote] = useState("");
-	const [allowedDepartmentsText, setAllowedDepartmentsText] = useState("");
+	const [allowedColleges, setAllowedColleges] = useState<string[]>([]);
+	const [allowedDepartments, setAllowedDepartments] = useState<string[]>([]);
+	const [eligibilityErrors, setEligibilityErrors] = useState<{
+		allowedColleges?: string | undefined;
+		allowedDepartments?: string | undefined;
+	}>({});
 	const [rubric, setRubric] = useState(DEFAULT_RUBRIC);
 	const [tracksRaw, setTracksRaw] = useState("");
 	const [schedule, setSchedule] = useState<HackathonScheduleSlotDto[]>([]);
@@ -106,6 +111,9 @@ export function HackathonFormModal({
 	const [requireRepoUrl, setRequireRepoUrl] = useState(true);
 	const [requireDemoUrl, setRequireDemoUrl] = useState(false);
 	const [requirePitchDeckUrl, setRequirePitchDeckUrl] = useState(false);
+	const [submissionOpenHoursBefore, setSubmissionOpenHoursBefore] =
+		useState("");
+	const [allowSubmissions, setAllowSubmissions] = useState(true);
 	const [postRegistrationMessage, setPostRegistrationMessage] = useState("");
 	const [paymentConfig, setPaymentConfig] = useState<PaymentConfigFormValue>({
 		requiresPayment: false,
@@ -149,9 +157,9 @@ export function HackathonFormModal({
 			setEligibility(initial.eligibility);
 			setEligibilityLabel(initial.eligibilityLabel ?? "");
 			setEligibilityNote(initial.eligibilityNote ?? "");
-			setAllowedDepartmentsText(
-				(initial.allowedDepartments ?? []).join(", "),
-			);
+			setAllowedColleges(initial.allowedColleges ?? []);
+			setAllowedDepartments(initial.allowedDepartments ?? []);
+			setEligibilityErrors({});
 			setRubric(initial.rubric.length > 0 ? initial.rubric : DEFAULT_RUBRIC);
 			setTracksRaw((initial.tracks ?? []).join(", "));
 			setSchedule(initial.schedule ?? []);
@@ -176,6 +184,12 @@ export function HackathonFormModal({
 			setRequirePitchDeckUrl(
 				initial.submissionRequirements?.requirePitchDeckUrl ?? false,
 			);
+			setSubmissionOpenHoursBefore(
+				initial.submissionOpenHoursBefore != null
+					? String(initial.submissionOpenHoursBefore)
+					: "",
+			);
+			setAllowSubmissions(initial.allowSubmissions ?? true);
 			setPostRegistrationMessage(initial.postRegistrationMessage ?? "");
 			setPaymentConfig({
 				requiresPayment: initial.requiresPayment,
@@ -207,6 +221,11 @@ export function HackathonFormModal({
 			setMinSize("1");
 			setMaxSize("4");
 			setEligibility("open");
+			setEligibilityLabel("");
+			setEligibilityNote("");
+			setAllowedColleges([]);
+			setAllowedDepartments([]);
+			setEligibilityErrors({});
 			setRubric(DEFAULT_RUBRIC);
 			setTracksRaw("");
 			setSchedule([]);
@@ -223,6 +242,8 @@ export function HackathonFormModal({
 			setRequireRepoUrl(true);
 			setRequireDemoUrl(false);
 			setRequirePitchDeckUrl(false);
+			setSubmissionOpenHoursBefore("");
+			setAllowSubmissions(true);
 			setPostRegistrationMessage("");
 			setPaymentConfig({
 				requiresPayment: false,
@@ -261,6 +282,28 @@ export function HackathonFormModal({
 		} else {
 			setRegOpensError(undefined);
 		}
+		const scope = normalizeEligibilityScope(eligibility);
+		const nextEligErrors: {
+			allowedColleges?: string;
+			allowedDepartments?: string;
+		} = {};
+		if (scope === "department_only") {
+			if (allowedColleges.length === 0) {
+				nextEligErrors.allowedColleges =
+					"Department Only requires at least 1 default College.";
+				hasValidationError = true;
+			}
+			if (allowedDepartments.length === 0) {
+				nextEligErrors.allowedDepartments =
+					"Department Only requires at least 1 default Department.";
+				hasValidationError = true;
+			}
+		} else if (eligibility === "college_only" && allowedColleges.length === 0) {
+			nextEligErrors.allowedColleges =
+				"College Students Only requires at least 1 default College.";
+			hasValidationError = true;
+		}
+		setEligibilityErrors(nextEligErrors);
 		if (hasValidationError) {
 			window.requestAnimationFrame(() => {
 				const firstInvalid =
@@ -347,9 +390,8 @@ export function HackathonFormModal({
 					: mode === "edit"
 						? { eligibilityNote: null }
 						: {}),
-				allowedDepartments: parseAllowedDepartmentsInput(
-					allowedDepartmentsText,
-				),
+				allowedColleges,
+				allowedDepartments,
 				...(isDraftOrCreate
 					? {
 							minTeamSize: Number(minSize),
@@ -421,6 +463,10 @@ export function HackathonFormModal({
 					requireDemoUrl,
 					requirePitchDeckUrl,
 				},
+				submissionOpenHoursBefore: submissionOpenHoursBefore.trim()
+					? Number(submissionOpenHoursBefore)
+					: null,
+				allowSubmissions,
 			},
 			pendingQrFile,
 			pendingBannerFile,
@@ -581,13 +627,31 @@ export function HackathonFormModal({
 					<div className="sm:col-span-2">
 						<EligibilityFields
 							eligibility={eligibility}
-							onEligibilityChange={setEligibility}
+							onEligibilityChange={(val) => {
+								setEligibility(val);
+								setEligibilityErrors({});
+							}}
 							eligibilityLabel={eligibilityLabel}
 							onEligibilityLabelChange={setEligibilityLabel}
 							eligibilityNote={eligibilityNote}
 							onEligibilityNoteChange={setEligibilityNote}
-							allowedDepartmentsText={allowedDepartmentsText}
-							onAllowedDepartmentsTextChange={setAllowedDepartmentsText}
+							allowedColleges={allowedColleges}
+							onAllowedCollegesChange={(val) => {
+								setAllowedColleges(val);
+								setEligibilityErrors((prev) => ({
+									...prev,
+									allowedColleges: undefined,
+								}));
+							}}
+							allowedDepartments={allowedDepartments}
+							onAllowedDepartmentsChange={(val) => {
+								setAllowedDepartments(val);
+								setEligibilityErrors((prev) => ({
+									...prev,
+									allowedDepartments: undefined,
+								}));
+							}}
+							errors={eligibilityErrors}
 						/>
 					</div>
 				</div>
@@ -621,6 +685,10 @@ export function HackathonFormModal({
 					setRequireDemoUrl={setRequireDemoUrl}
 					requirePitchDeckUrl={requirePitchDeckUrl}
 					setRequirePitchDeckUrl={setRequirePitchDeckUrl}
+					submissionOpenHoursBefore={submissionOpenHoursBefore}
+					setSubmissionOpenHoursBefore={setSubmissionOpenHoursBefore}
+					allowSubmissions={allowSubmissions}
+					setAllowSubmissions={setAllowSubmissions}
 					contactName={contactName}
 					setContactName={setContactName}
 					contactEmail={contactEmail}

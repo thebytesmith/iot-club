@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -55,22 +55,50 @@ export function EventsListPage() {
     search.trim() || typeFilter || statusFilter || tagFilter.trim(),
   );
 
-  const applyFilters = (e: SyntheticEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const syncUrlFilters = (
+    nextSearch: string,
+    nextTag: string,
+    nextType: string,
+    nextStatus: string,
+  ) => {
     const next = new URLSearchParams();
-    if (draftSearch.trim()) next.set("q", draftSearch.trim());
-    if (draftType) next.set("tab", draftType);
-    if (draftStatus) next.set("status", draftStatus);
-    if (draftTag.trim()) next.set("tag", draftTag.trim());
-    setSearchParams(next);
+    if (nextSearch.trim()) next.set("q", nextSearch.trim());
+    if (nextType) next.set("tab", nextType);
+    if (nextStatus) next.set("status", nextStatus);
+    if (nextTag.trim()) next.set("tag", nextTag.trim());
+    setSearchParams(next, { replace: true });
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (draftSearch !== search || draftTag !== tagFilter) {
+        const next = new URLSearchParams();
+        if (draftSearch.trim()) next.set("q", draftSearch.trim());
+        if (draftType) next.set("tab", draftType);
+        if (draftStatus) next.set("status", draftStatus);
+        if (draftTag.trim()) next.set("tag", draftTag.trim());
+        setSearchParams(next, { replace: true });
+      }
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    draftSearch,
+    draftTag,
+    draftType,
+    draftStatus,
+    search,
+    tagFilter,
+    setSearchParams,
+  ]);
 
   const clearFilters = () => {
     setDraftSearch("");
     setDraftType("");
     setDraftStatus("");
     setDraftTag("");
-    setSearchParams(new URLSearchParams());
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
   const [participateEvent, setParticipateEvent] = useState<EventDto | null>(
     null,
@@ -135,10 +163,11 @@ export function EventsListPage() {
         ) : null}
       </div>
 
-      <Card className="p-4">
-        <form
-          onSubmit={applyFilters}
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5"
+      <Card tier="utility" className="p-4">
+        <div
+          className={`grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${
+            hasActiveFilters ? "lg:grid-cols-[1fr_1fr_180px_180px_auto]" : "lg:grid-cols-4"
+          }`}
         >
           <Input
             label="Search events"
@@ -160,7 +189,9 @@ export function EventsListPage() {
             label="Type"
             value={draftType}
             onChange={(e) => {
-              setDraftType(e.target.value);
+              const val = e.target.value;
+              setDraftType(val);
+              syncUrlFilters(draftSearch, draftTag, val, draftStatus);
             }}
           >
             <option value="">All types</option>
@@ -174,7 +205,9 @@ export function EventsListPage() {
             label="Status"
             value={draftStatus}
             onChange={(e) => {
-              setDraftStatus(e.target.value);
+              const val = e.target.value;
+              setDraftStatus(val);
+              syncUrlFilters(draftSearch, draftTag, draftType, val);
             }}
           >
             <option value="">All visible</option>
@@ -184,22 +217,18 @@ export function EventsListPage() {
               </option>
             ))}
           </Select>
-          <div className="flex items-end gap-2">
-            <Button type="submit" size="sm">
-              Apply
+          {hasActiveFilters ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="!h-11"
+              onClick={clearFilters}
+            >
+              Reset
             </Button>
-            {hasActiveFilters ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </Button>
-            ) : null}
-          </div>
-        </form>
+          ) : null}
+        </div>
       </Card>
 
       {eventsQuery.isLoading ? (
@@ -223,6 +252,8 @@ export function EventsListPage() {
       ) : !eventsQuery.data || eventsQuery.data.length === 0 ? (
         hasActiveFilters ? (
           <EmptyState
+            variant="card"
+            icon={Calendar}
             title="No events match your filters"
             description="No events match the active search or filter criteria."
             action={
@@ -233,6 +264,8 @@ export function EventsListPage() {
           />
         ) : (
           <EmptyState
+            variant="card"
+            icon={Calendar}
             title="No events scheduled yet"
             description="Published club workshops and sessions will appear here once scheduled."
             action={
@@ -250,65 +283,75 @@ export function EventsListPage() {
         )
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {eventsQuery.data.map((event) => (
-            <Card
-              key={event.id}
-              className="flex flex-col justify-between gap-4 hover:border-line-strong"
-            >
-              <div className="space-y-3">
-                <EventBannerMedia event={event} variant="dashboard" />
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    tone={
-                      event.status === "completed"
-                        ? "neutral"
-                        : statusTone(event.status)
-                    }
-                  >
-                    {event.status}
-                  </StatusBadge>
-                  <StatusBadge tone="neutral">{event.type}</StatusBadge>
-                  <StatusBadge tone="neutral">
-                    {event.mode.replace("_", " ")}
-                  </StatusBadge>
-                  {event.requiresPayment && event.feeAmount != null ? (
-                    <StatusBadge tone="accent">
-                      <span className="tabular-nums">
-                        ₹{event.feeAmount}
-                      </span>
-                    </StatusBadge>
-                  ) : (
-                    <StatusBadge tone="neutral">Free entry</StatusBadge>
-                  )}
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-ink-primary">
-                    <Link
-                      to={`/dashboard/events/${event.id}`}
-                      className="hover:text-accent-text hover:underline"
-                    >
-                      {event.title}
-                    </Link>
-                  </h2>
-                  <p className="mt-1 line-clamp-2 text-sm text-ink-secondary">
-                    {event.shortSummary ?? event.description}
-                  </p>
-                </div>
-              </div>
+          {(() => {
+            const hasUpcoming = eventsQuery.data.some(
+              (ev) => ev.status === "published",
+            );
+            return eventsQuery.data.map((event) => {
+              const isCompleted = event.status === "completed";
+              return (
+                <Card
+                  key={event.id}
+                  tier="interactive"
+                  className={`flex flex-col justify-between gap-4 hover:border-line-strong ${
+                    isCompleted && hasUpcoming ? "opacity-80" : ""
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <EventBannerMedia event={event} variant="dashboard" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge
+                        tone={isCompleted ? "neutral" : statusTone(event.status)}
+                      >
+                        {formatStatusLabel(event.status)}
+                      </StatusBadge>
+                      <StatusBadge tone="neutral">{event.type}</StatusBadge>
+                      <StatusBadge tone="neutral">
+                        {event.mode.replace("_", " ")}
+                      </StatusBadge>
+                      {event.requiresPayment && event.feeAmount != null ? (
+                        <StatusBadge tone="accent">
+                          <span className="tabular-nums">
+                            ₹{event.feeAmount}
+                          </span>
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone="neutral">Free entry</StatusBadge>
+                      )}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold text-ink-primary">
+                        <Link
+                          to={`/dashboard/events/${event.id}`}
+                          className="hover:text-accent-text hover:underline"
+                        >
+                          {event.title}
+                        </Link>
+                      </h2>
+                      <p className="mt-1 line-clamp-2 text-sm text-ink-secondary">
+                        {event.shortSummary ?? event.description}
+                      </p>
+                    </div>
+                  </div>
 
-              <div className="space-y-2 border-t border-line pt-3 text-xs text-ink-secondary">
-                <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-                  <span className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{formatDateTime(event.startsAt)}</span>
-                  </span>
-                  <span className="text-ink-muted">
-                    {formatRelativeDeadlineCue(
-                      event.registrationClosesAt,
-                      "closes",
-                    )}
-                  </span>
-                </div>
+                  <div className="space-y-2 border-t border-line pt-3 text-xs text-ink-secondary">
+                    <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                      <span className="flex items-center gap-2">
+                        <Calendar
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{formatDateTime(event.startsAt)}</span>
+                      </span>
+                      {!isCompleted ? (
+                        <span className="text-ink-muted">
+                          {formatRelativeDeadlineCue(
+                            event.registrationClosesAt,
+                            "closes",
+                          )}
+                        </span>
+                      ) : null}
+                    </div>
                 {event.venue ? (
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -371,7 +414,9 @@ export function EventsListPage() {
                 </div>
               </div>
             </Card>
-          ))}
+              );
+            });
+          })()}
         </div>
       )}
 

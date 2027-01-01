@@ -6,7 +6,7 @@ import {
 	PROJECT_STATUSES,
 	type ProjectDto,
 } from "@iot-club/shared";
-import { FolderGit2, Plus } from "lucide-react";
+import { Cpu, FolderGit2, Plus } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { ProjectCoverMedia } from "../../components/media/MediaPlaceholders";
@@ -15,6 +15,7 @@ import { statusTone } from "../../lib/status-tone";
 import {
 	Button,
 	Card,
+	Checkbox,
 	EmptyState,
 	ErrorBanner,
 	Input,
@@ -139,12 +140,23 @@ export function ProjectsPage() {
 		},
 	});
 
+	const hasActiveFilters = Boolean(
+		search.trim() || statusFilter || categoryFilter || openForContribOnly,
+	);
+
+	const clearFilters = () => {
+		setSearch("");
+		setStatusFilter("");
+		setCategoryFilter("");
+		setOpenForContribOnly(false);
+	};
+
 	return (
 		<div className="space-y-6">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
-						IoT Club Projects
+						Projects
 					</h1>
 					<p className="mt-1 text-sm text-ink-secondary">
 						Hardware builds, firmware prototypes, and multi-semester club
@@ -163,55 +175,70 @@ export function ProjectsPage() {
 				) : null}
 			</div>
 
-			<Card className="p-4">
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-					<Input
-						label="Search projects"
-						placeholder="Title, hardware, or tech..."
-						value={search}
-						onChange={(e) => {
-							setSearch(e.target.value);
-						}}
-					/>
-					<Select
-						label="Status"
-						value={statusFilter}
-						onChange={(e) => {
-							setStatusFilter(e.target.value);
-						}}
-					>
-						<option value="">All visible</option>
-						{visibleStatuses.map((s) => (
-							<option key={s} value={s}>
-								{s.replace(/_/g, " ")}
-							</option>
-						))}
-					</Select>
-					<Select
-						label="Category"
-						value={categoryFilter}
-						onChange={(e) => {
-							setCategoryFilter(e.target.value);
-						}}
-					>
-						<option value="">All categories</option>
-						{PROJECT_CATEGORIES.map((c) => (
-							<option key={c} value={c}>
-								{c}
-							</option>
-						))}
-					</Select>
-					<label className="flex min-h-11 items-end gap-2 pb-2 text-sm text-ink-primary">
-						<input
-							type="checkbox"
-							className="h-4 w-4"
-							checked={openForContribOnly}
+			<Card tier="utility" className="p-4">
+				<div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+					<div className="min-w-0 flex-1">
+						<Input
+							label="Search projects"
+							placeholder="Title, hardware, or tech..."
+							value={search}
 							onChange={(e) => {
-								setOpenForContribOnly(e.target.checked);
+								setSearch(e.target.value);
 							}}
 						/>
-						Open for contributors
-					</label>
+					</div>
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-end">
+						<div className="lg:w-44">
+							<Select
+								label="Status"
+								value={statusFilter}
+								onChange={(e) => {
+									setStatusFilter(e.target.value);
+								}}
+							>
+								<option value="">All visible</option>
+								{visibleStatuses.map((s) => (
+									<option key={s} value={s}>
+										{s.replace(/_/g, " ")}
+									</option>
+								))}
+							</Select>
+						</div>
+						<div className="lg:w-44">
+							<Select
+								label="Category"
+								value={categoryFilter}
+								onChange={(e) => {
+									setCategoryFilter(e.target.value);
+								}}
+							>
+								<option value="">All categories</option>
+								{PROJECT_CATEGORIES.map((c) => (
+									<option key={c} value={c}>
+										{c}
+									</option>
+								))}
+							</Select>
+						</div>
+					</div>
+					<div className="flex min-h-11 shrink-0 items-center pb-0.5">
+						<Checkbox
+							label="Open for contributors"
+							checked={openForContribOnly}
+							onChange={setOpenForContribOnly}
+						/>
+					</div>
+					{hasActiveFilters ? (
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="!h-11 shrink-0"
+							onClick={clearFilters}
+						>
+							Reset
+						</Button>
+					) : null}
 				</div>
 			</Card>
 
@@ -229,15 +256,36 @@ export function ProjectsPage() {
 					}}
 				/>
 			) : !projectsQuery.data || projectsQuery.data.length === 0 ? (
-				<EmptyState
-					title="No projects found"
-					description="Active and proposed club engineering projects will appear here."
-				/>
+				hasActiveFilters ? (
+					<EmptyState
+						variant="card"
+						icon={Cpu}
+						title="No projects match your filters"
+						description="Try clearing or adjusting your active search and filters."
+						action={
+							<Button variant="secondary" size="sm" onClick={clearFilters}>
+								Clear filters
+							</Button>
+						}
+					/>
+				) : (
+					<EmptyState
+						variant="card"
+						icon={Cpu}
+						title="No projects yet"
+						description={
+							canPropose
+								? "Active and proposed club engineering projects will appear here. Use Propose Project above to submit one."
+								: "Active and proposed club engineering projects will appear here."
+						}
+					/>
+				)
 			) : (
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					{projectsQuery.data.map((project) => (
 						<Card
 							key={project.id}
+							tier="interactive"
 							className="flex flex-col justify-between gap-4"
 						>
 							<div className="space-y-3">
@@ -412,17 +460,11 @@ export function ProjectsPage() {
 							}}
 						/>
 					</div>
-					<label className="flex items-center gap-2 text-sm text-ink-primary">
-						<input
-							type="checkbox"
-							className="h-4 w-4"
-							checked={openForContributors}
-							onChange={(e) => {
-								setOpenForContributors(e.target.checked);
-							}}
-						/>
-						Open for Contributors
-					</label>
+					<Checkbox
+						label="Open for Contributors"
+						checked={openForContributors}
+						onChange={setOpenForContributors}
+					/>
 					{openForContributors ? (
 						<Input
 							label="Looking for Roles (comma-separated"
@@ -438,17 +480,11 @@ export function ProjectsPage() {
 						onPendingFilesChange={setPendingImages}
 						projectTitle={title || "Project"}
 					/>
-					<label className="flex items-center gap-2 text-sm text-ink-primary">
-						<input
-							type="checkbox"
-							className="h-4 w-4"
-							checked={submitForApproval}
-							onChange={(e) => {
-								setSubmitForApproval(e.target.checked);
-							}}
-						/>
-						Submit immediately for club approval
-					</label>
+					<Checkbox
+						label="Submit immediately for club approval"
+						checked={submitForApproval}
+						onChange={setSubmitForApproval}
+					/>
 					<div className="flex justify-end gap-2">
 						<Button
 							variant="secondary"

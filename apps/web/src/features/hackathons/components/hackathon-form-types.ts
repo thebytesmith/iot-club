@@ -25,6 +25,7 @@ export interface HackathonFormPayload {
   eligibility?: HackathonEligibility;
   eligibilityLabel?: string | null;
   eligibilityNote?: string | null;
+  allowedColleges?: string[];
   allowedDepartments?: string[];
   rubric?: Array<{
     key: string;
@@ -51,6 +52,8 @@ export interface HackathonFormPayload {
   contactInfo?: EventContactInfoDto | null;
   postRegistrationMessage?: string | null;
   submissionRequirements?: EventSubmissionRequirementsDto | null;
+  submissionOpenHoursBefore?: number | null;
+  allowSubmissions?: boolean;
 }
 
 export type RubricItem = {

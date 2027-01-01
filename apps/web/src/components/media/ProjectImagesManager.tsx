@@ -13,7 +13,8 @@ import {
   type ProjectImageDto,
 } from "@iot-club/shared";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
-import { Button, ErrorBanner, Modal, StatusBadge } from "../ui/Primitives";
+import { buttonClasses } from "../ui/button-classes";
+import { Button, ErrorBanner, Modal } from "../ui/Primitives";
 import { validateClientImageFile } from "./media-utils";
 
 interface ProjectImagesManagerProps {
@@ -182,13 +183,9 @@ export function ProjectImagesManager({
             images
           </p>
         </div>
-        <StatusBadge
-          tone={currentCount >= PROJECT_MAX_IMAGES ? "warning" : "info"}
-        >
-          <span className="tabular-nums">
-            {currentCount} / {PROJECT_MAX_IMAGES} images
-          </span>
-        </StatusBadge>
+        <span className="text-xs font-medium text-ink-muted tabular-nums">
+          {currentCount} / {PROJECT_MAX_IMAGES} images
+        </span>
       </div>
 
       {error ? (
@@ -225,7 +222,10 @@ export function ProjectImagesManager({
 
         <label
           htmlFor={inputId}
-          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-primary transition-colors hover:bg-hover ${
+          className={`${buttonClasses({
+            variant: "secondary",
+            size: "sm",
+          })} cursor-pointer ${
             busyAction || remainingSlots === 0
               ? "pointer-events-none opacity-50"
               : ""

@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
-import type {
-  HackathonTeamDto,
-  HackathonTeamRosterEntryDto,
-  UserRole,
+import {
+  formatDisplayText,
+  type HackathonTeamDto,
+  type HackathonTeamRosterEntryDto,
+  type UserRole,
 } from "@iot-club/shared";
 import {
+  HackathonSubmissionModel,
   HackathonTeamMemberModel,
   type IHackathon,
   type IHackathonTeam,
@@ -26,9 +28,20 @@ export async function buildHackathonTeamDtos(
   if (teams.length === 0) return [];
 
   const teamIds = teams.map((t) => t._id);
-  const legacyMembers = await HackathonTeamMemberModel.find({
-    teamId: { $in: teamIds },
-  });
+  const [legacyMembers, finalSubmissions] = await Promise.all([
+    HackathonTeamMemberModel.find({
+      teamId: { $in: teamIds },
+    }),
+    HackathonSubmissionModel.find({
+      teamId: { $in: teamIds },
+      isDraft: false,
+    })
+      .select("teamId")
+      .lean(),
+  ]);
+  const submittedTeamIds = new Set(
+    finalSubmissions.map((s) => s.teamId.toString()),
+  );
 
   const userIdSet = new Set<string>();
   for (const t of teams) {
@@ -100,11 +113,15 @@ export async function buildHackathonTeamDtos(
 
     const roster: HackathonTeamRosterEntryDto[] = [];
 
+    const hack = options?.hackathonMap?.get(t.hackathonId.toString());
+    const allowedColleges = hack?.allowedColleges;
+    const allowedDepartments = hack?.allowedDepartments;
+
     if (!hasUnifiedLeader) {
       roster.push({
         id: legacyLeader?.id ?? t.createdBy.toString(),
         role: "leader",
-        fullName: leaderUser?.fullName ?? "Team Leader",
+        fullName: formatDisplayText(leaderUser?.fullName ?? "Team Leader"),
         ...(includePrivate && leaderUser?.enrollmentNumber
           ? { enrollmentNumber: leaderUser.enrollmentNumber }
           : {}),
@@ -112,7 +129,12 @@ export async function buildHackathonTeamDtos(
           ? { email: leaderUser.email }
           : {}),
         ...(includePrivate && leaderUser?.department
-          ? { branch: leaderUser.department }
+          ? {
+              department: formatDisplayText(
+                leaderUser.department,
+                allowedDepartments,
+              ),
+            }
           : {}),
         ...(includePrivate && leaderUser?.yearOfStudy != null
           ? { year: leaderUser.yearOfStudy }
@@ -127,12 +149,21 @@ export async function buildHackathonTeamDtos(
         roster.push({
           id: r._id.toString(),
           role: r.role,
-          fullName: r.fullName,
-          ...(includePrivate ? { enrollmentNumber: r.enrollmentNumber } : {}),
+          fullName: formatDisplayText(r.fullName),
+          ...(includePrivate && r.enrollmentNumber
+            ? { enrollmentNumber: r.enrollmentNumber }
+            : {}),
           ...(includePrivate ? { email: r.email } : {}),
           ...(includePrivate ? { phone: r.phone } : {}),
-          ...(includePrivate && r.college ? { college: r.college } : {}),
-          ...(includePrivate && r.branch ? { branch: r.branch } : {}),
+          ...(includePrivate && r.college
+            ? { college: formatDisplayText(r.college, allowedColleges) }
+            : {}),
+          ...(includePrivate && r.department
+            ? { department: formatDisplayText(r.department, allowedDepartments) }
+            : {}),
+          ...(includePrivate && r.branch
+            ? { branch: formatDisplayText(r.branch) }
+            : {}),
           ...(includePrivate && r.year != null ? { year: r.year } : {}),
           checkedIn: r.checkedIn,
           ...(r.checkedInAt ? { checkedInAt: r.checkedInAt.toISOString() } : {}),
@@ -145,12 +176,14 @@ export async function buildHackathonTeamDtos(
         roster.push({
           id: m.id,
           role: "member",
-          fullName: u?.fullName ?? m.userId,
+          fullName: formatDisplayText(u?.fullName ?? m.userId),
           ...(includePrivate && u?.enrollmentNumber
             ? { enrollmentNumber: u.enrollmentNumber }
             : {}),
           ...(includePrivate && u?.email ? { email: u.email } : {}),
-          ...(includePrivate && u?.department ? { branch: u.department } : {}),
+          ...(includePrivate && u?.department
+            ? { department: formatDisplayText(u.department, allowedDepartments) }
+            : {}),
           ...(includePrivate && u?.yearOfStudy != null
             ? { year: u.yearOfStudy }
             : {}),
@@ -168,8 +201,6 @@ export async function buildHackathonTeamDtos(
           ...(m.user ? { user: { ...m.user, email: "" } } : {}),
         }));
 
-    const hack = options?.hackathonMap?.get(t.hackathonId.toString());
-
     return {
       id: tid,
       hackathonId: t.hackathonId.toString(),
@@ -179,6 +210,8 @@ export async function buildHackathonTeamDtos(
             hackathonSlug: hack.slug,
             hackathonStatus: hack.status,
             registrationClosesAt: hack.registrationClosesAt.toISOString(),
+            submissionDeadline: hack.submissionDeadline.toISOString(),
+            hasSubmitted: submittedTeamIds.has(tid),
             requiresPayment: hack.requiresPayment,
             ...(hack.feeAmount != null ? { feeAmount: hack.feeAmount } : {}),
           }

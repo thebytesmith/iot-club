@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type {
   EventDto,
   EventType,
@@ -42,18 +43,41 @@ export function EventBannerMedia({
   variant?: "dashboard" | "portal";
   className?: string;
 }) {
-  if (event.banner?.url) {
+  const [loaded, setLoaded] = useState(false);
+  const [errored, setErrored] = useState(false);
+
+  if (event.banner?.url && !errored) {
     const baseClass =
       variant === "portal"
         ? "brutal-card__media block aspect-[16/9] w-full object-cover"
         : "block aspect-[16/9] w-full rounded-md border border-line object-cover";
     return (
-      <img
-        src={event.banner.url}
-        alt={event.banner.alt || event.title}
-        loading="lazy"
-        className={`${baseClass} ${className}`.trim()}
-      />
+      <div
+        className={`relative aspect-[16/9] w-full overflow-hidden ${
+          variant === "portal" ? "" : "rounded-md"
+        }`}
+      >
+        {!loaded ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-subtle"
+          />
+        ) : null}
+        <img
+          src={event.banner.url}
+          alt={event.banner.alt || event.title}
+          loading="lazy"
+          onLoad={() => {
+            setLoaded(true);
+          }}
+          onError={() => {
+            setErrored(true);
+          }}
+          className={`${baseClass} transition-opacity duration-200 ${
+            loaded ? "opacity-100" : "opacity-0"
+          } ${className}`.trim()}
+        />
+      </div>
     );
   }
 

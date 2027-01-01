@@ -4,7 +4,10 @@ import {
   type ProblemStatementsReleaseMode,
 } from "@iot-club/shared";
 import { Button, Input } from "../../../components/ui/Primitives";
-import { fromIstDateTimeInput } from "../../../lib/date-input";
+import {
+  fromIstDateTimeInput,
+  toIstDateTimeInput,
+} from "../../../lib/date-input";
 import { formatDateTime } from "../../../lib/format-date";
 
 interface ProblemStatementsReleaseControlProps {
@@ -57,6 +60,11 @@ export function ProblemStatementsReleaseControl({
     ).toISOString();
   })();
 
+  const default48hInput = toIstDateTimeInput(default48hIso);
+  const effectiveInput = releaseAtInput || default48hInput;
+  const isCustomTimeSet =
+    Boolean(releaseAtInput) && releaseAtInput !== default48hInput;
+
   const formattedDefault48h = formatDateTime(default48hIso);
   const formattedEffective = formatDateTime(meta.releaseAt);
 
@@ -73,35 +81,17 @@ export function ProblemStatementsReleaseControl({
       : "Hidden";
 
   return (
-    <div className="space-y-3 rounded-md border border-line bg-surface p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-            Release Control
-          </span>
-          <span
-            className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold"
-            style={{
-              backgroundColor: pillBg,
-              color: "var(--badge-ink)",
-            }}
-          >
-            {pillLabel}
-          </span>
-        </div>
-
-        {onSave ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="primary"
-            disabled={!isDirty || saving}
-            loading={saving}
-            onClick={onSave}
-          >
-            {saving ? "Saving…" : "Save Release"}
-          </Button>
-        ) : null}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold"
+          style={{
+            backgroundColor: pillBg,
+            color: "var(--badge-ink)",
+          }}
+        >
+          {pillLabel}
+        </span>
       </div>
 
       <div
@@ -134,26 +124,41 @@ export function ProblemStatementsReleaseControl({
       {mode === "scheduled" ? (
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-56 flex-1">
+            <div className="w-full max-w-xs">
               <Input
                 label="Custom Release Time"
                 type="datetime-local"
-                value={releaseAtInput}
+                className="!h-10 !min-h-10"
+                value={effectiveInput}
                 onChange={(e) => {
                   onReleaseAtInputChange(e.target.value);
                 }}
               />
             </div>
-            {releaseAtInput ? (
+            {isCustomTimeSet ? (
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
+                className="!h-10 !min-h-10"
                 onClick={() => {
                   onReleaseAtInputChange("");
                 }}
               >
-                Reset to 48h before
+                Reset to 48h default
+              </Button>
+            ) : null}
+            {onSave ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={!isDirty || saving}
+                loading={saving}
+                className="!h-10 !min-h-10 disabled:border-line disabled:bg-subtle disabled:text-ink-muted disabled:opacity-100 disabled:hover:bg-subtle"
+                onClick={onSave}
+              >
+                {saving ? "Saving…" : "Save Release"}
               </Button>
             ) : null}
           </div>
@@ -165,6 +170,20 @@ export function ProblemStatementsReleaseControl({
               </span>
             </p>
           ) : null}
+        </div>
+      ) : onSave ? (
+        <div className="flex justify-end pt-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            disabled={!isDirty || saving}
+            loading={saving}
+            className="!h-10 !min-h-10 disabled:border-line disabled:bg-subtle disabled:text-ink-muted disabled:opacity-100 disabled:hover:bg-subtle"
+            onClick={onSave}
+          >
+            {saving ? "Saving…" : "Save Release"}
+          </Button>
         </div>
       ) : null}
 

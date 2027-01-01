@@ -1,9 +1,12 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import type { EventRegistrationDto } from "@iot-club/shared";
+import type { EventRegistrationDto, HackathonTeamDto } from "@iot-club/shared";
+import { Calendar } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth-store";
 import { formatDateTime } from "../../lib/format-date";
 import { statusTone } from "../../lib/status-tone";
+import { buttonClasses } from "../../components/ui/button-classes";
 import { getPaymentStatusDisplay } from "../../utils/paymentStatus";
 import {
   Card,
@@ -14,6 +17,7 @@ import {
 } from "../../components/ui/Primitives";
 
 export function MyRegistrationsPage() {
+  const { user } = useAuth();
   const query = useQuery({
     queryKey: ["registrations", "me"],
     queryFn: async () => {
@@ -22,14 +26,37 @@ export function MyRegistrationsPage() {
     },
   });
 
+  const teamsQuery = useQuery({
+    queryKey: ["hackathons", "teams", "me"],
+    queryFn: async () =>
+      (await apiRequest<HackathonTeamDto[]>("/hackathons/teams/me")).data,
+    enabled: Boolean(user) && user?.role !== "admin" && user?.role !== "core",
+  });
+
+  const hasActiveTeams = (teamsQuery.data ?? []).some(
+    (t) => t.status !== "cancelled",
+  );
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
-          My Registrations
+          Event Registrations
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Your confirmed seats, waitlist positions, and cancellation history.
+          Your confirmed event tickets, waitlist positions, and cancellation
+          history.{" "}
+          {hasActiveTeams ? (
+            <>
+              Looking for your hackathon team?{" "}
+              <Link
+                to="/dashboard/hackathons"
+                className="font-medium text-accent-text hover:underline"
+              >
+                View Hackathons &rarr;
+              </Link>
+            </>
+          ) : null}
         </p>
       </div>
 
@@ -53,12 +80,14 @@ export function MyRegistrationsPage() {
         />
       ) : !query.data || query.data.length === 0 ? (
         <EmptyState
-          title="No registrations yet"
-          description="You have not registered for a club event yet."
+          variant="card"
+          icon={Calendar}
+          title="No event registrations yet"
+          description="You have not registered for a club event yet. Hackathon teams live under Hackathons."
           action={
             <Link
               to="/dashboard/events"
-              className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-ink-inverse hover:bg-accent-hover"
+              className={buttonClasses({ variant: "primary", size: "sm" })}
             >
               Browse Events
             </Link>

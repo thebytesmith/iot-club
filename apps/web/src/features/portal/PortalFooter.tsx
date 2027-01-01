@@ -110,7 +110,7 @@ export function PortalFooter({
   const resolvedCopyright =
     copyrightText ??
     homeConfigQuery.data?.config.footer.copyrightText ??
-    "IoT Club - School Of Instrumentation";
+    "IoT Club - School of Instrumentation";
   const resolvedSocialLinks = (
     socialLinks ??
     homeConfigQuery.data?.config.socialLinks ??
@@ -130,7 +130,7 @@ export function PortalFooter({
         <div>
           <p className="portal-footer__logo">IOT CLUB</p>
           <p className="portal-footer__tagline">
-            IoT Club - School Of Instrumentation
+            IoT Club - School of Instrumentation
           </p>
         </div>
 

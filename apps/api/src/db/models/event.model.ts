@@ -38,6 +38,7 @@ export interface IEvent extends Document {
   eligibility?: string;
   eligibilityLabel?: string;
   eligibilityNote?: string;
+  allowedColleges: string[];
   allowedDepartments: string[];
   attendancePoints: number;
   requiresPayment: boolean;
@@ -127,6 +128,7 @@ const eventSchema = new Schema<IEvent>(
     eligibility: { type: String, trim: true, maxlength: 240, default: "open" },
     eligibilityLabel: { type: String, trim: true, maxlength: 60 },
     eligibilityNote: { type: String, trim: true, maxlength: 240 },
+    allowedColleges: { type: [String], default: [] },
     allowedDepartments: { type: [String], default: [] },
     attendancePoints: { type: Number, default: 0, min: 0, required: true },
     requiresPayment: { type: Boolean, default: false, required: true },

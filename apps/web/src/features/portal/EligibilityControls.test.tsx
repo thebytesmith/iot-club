@@ -290,10 +290,9 @@ describe("Modular Eligibility Controls", () => {
       />,
     );
 
-    const deptInput = screen.getByDisplayValue(
-      "School of Instrumentation (SOI)",
-    );
-    expect(deptInput).toBeDisabled();
+    expect(
+      screen.getByText("School of Instrumentation (SOI)"),
+    ).toBeInTheDocument();
 
     expect(
       screen.getByText(/Tick the box above to show the payment QR/i),
@@ -402,16 +401,15 @@ describe("Modular Eligibility Controls", () => {
     expect(screen.getByRole("option", { name: "Software" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Hybrid" })).toBeInTheDocument();
 
-    const deptInput = screen.getByDisplayValue(
-      "School of Instrumentation (SOI)",
-    );
-    expect(deptInput).toBeDisabled();
+    expect(
+      screen.getByText("School of Instrumentation (SOI)"),
+    ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Team Name *"), "SOI Builders");
     await user.selectOptions(screen.getByLabelText("Track *"), "IoT");
-    await user.type(screen.getByLabelText("10-Digit Mobile *"), "9876543210");
+    await user.type(screen.getByLabelText("Mobile *"), "9876543210");
 
-    const createBtn = screen.getByRole("button", { name: "Create Team" });
+    const createBtn = screen.getByRole("button", { name: "Save Draft Team" });
     expect(createBtn).toBeEnabled();
     await user.click(createBtn);
     expect(onCreateTeam).toHaveBeenCalledTimes(1);

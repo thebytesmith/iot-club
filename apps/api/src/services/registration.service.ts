@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
-import type { EventRegistrationDto, UserRole } from "@iot-club/shared";
+import type {
+  EventParticipationDetailsDto,
+  EventRegistrationDto,
+  UserRole,
+} from "@iot-club/shared";
 import { withTransaction } from "../db/connection.js";
 import { AttendanceModel } from "../db/models/attendance.model.js";
 import { EventRegistrationModel } from "../db/models/event-registration.model.js";
@@ -36,6 +40,7 @@ export async function registerForEvent(
   screenshotBuffer?: Buffer,
   eligibilityConfirmed?: boolean,
   department?: string,
+  participationInput?: Partial<EventParticipationDetailsDto>,
 ): Promise<EventRegistrationDto> {
   if (actorRole === "admin" || actorRole === "core") {
     throw forbidden(
@@ -51,13 +56,17 @@ export async function registerForEvent(
     );
   }
   try {
+    const cleanedDetails =
+      participationInput && Object.keys(participationInput).length > 0
+        ? participationInput
+        : undefined;
     const registration = await withTransaction(async (session) =>
       createEventRegistrationInTx(
         session,
         userId,
         eventId,
         meta,
-        undefined,
+        cleanedDetails,
         utrNumber,
         nonRefundableAccepted,
         customAnswers,

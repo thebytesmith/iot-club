@@ -14,6 +14,7 @@ import {
   announcementsRouter,
   notificationsRouter,
 } from "./routes/communications.routes.js";
+import { dashboardRouter } from "./routes/dashboard.routes.js";
 import { eventsRouter } from "./routes/events.routes.js";
 import { hackathonsRouter } from "./routes/hackathons.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
@@ -68,6 +69,7 @@ export function createApp(): Express {
   app.use("/api/v1/hackathons", hackathonsRouter);
   app.use("/api/v1/announcements", announcementsRouter);
   app.use("/api/v1/notifications", notificationsRouter);
+  app.use("/api/v1/dashboard", dashboardRouter);
   app.use("/api/v1/home-config", homeConfigRouter);
   app.use("/api/v1/membership", membershipRouter);
 

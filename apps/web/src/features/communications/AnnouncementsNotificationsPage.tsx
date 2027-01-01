@@ -9,7 +9,7 @@ import {
   type NotificationPreferenceDto,
   type ProjectInviteDto,
 } from "@iot-club/shared";
-import { Bell, Check, Megaphone, Pin, Plus } from "lucide-react";
+import { Bell, Check, Megaphone, Pin, Plus, SlidersHorizontal } from "lucide-react";
 import {
   ApiClientError,
   apiRequest,
@@ -21,6 +21,7 @@ import { formatDateTime } from "../../lib/format-date";
 import {
   Button,
   Card,
+  Checkbox,
   EmptyState,
   ErrorBanner,
   Input,
@@ -141,6 +142,7 @@ export function AnnouncementsNotificationsPage() {
     onSuccess: () => {
       setActionError(null);
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["member-dashboard"] });
     },
     onError: (err) => {
       setActionError(
@@ -200,8 +202,14 @@ export function AnnouncementsNotificationsPage() {
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="space-y-4 lg:col-span-2">
+      <div
+        className={`grid grid-cols-1 gap-6 lg:grid-cols-3 ${
+          announcementsQuery.data && announcementsQuery.data.length > 0
+            ? "lg:items-start"
+            : "lg:items-stretch"
+        }`}
+      >
+        <Card className="flex flex-col space-y-4 lg:col-span-2">
           <div className="flex items-center gap-2">
             <Megaphone
               className="h-5 w-5 text-accent-text"
@@ -228,6 +236,7 @@ export function AnnouncementsNotificationsPage() {
           ) : !announcementsQuery.data ||
             announcementsQuery.data.length === 0 ? (
             <EmptyState
+              icon={Megaphone}
               title="No active announcements"
               description="Club bulletins and scheduled announcements will appear here."
             />
@@ -333,15 +342,19 @@ export function AnnouncementsNotificationsPage() {
               ) : !notificationsQuery.data ||
                 notificationsQuery.data.length === 0 ? (
                 <EmptyState
+                  icon={Bell}
                   title="Inbox clear"
                   description="You have no notifications right now."
                 />
               ) : (
-                <div className="divide-y divide-line">
+                <div className="space-y-2.5">
                   {notificationsQuery.data.map((notif) => (
-                    <div key={notif.id} className="space-y-1 py-3">
+                    <div
+                      key={notif.id}
+                      className="space-y-1.5 rounded-md border border-line bg-surface p-3.5"
+                    >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-medium text-ink-primary">
+                        <span className="text-sm font-semibold text-ink-primary">
                           {notif.title}
                         </span>
                         {!notif.readAt ? (
@@ -360,54 +373,54 @@ export function AnnouncementsNotificationsPage() {
                         )}
                       </div>
                       <p className="text-xs text-ink-secondary">{notif.body}</p>
+                      <p className="text-[11px] text-ink-muted tabular-nums">
+                        {formatDateTime(notif.createdAt)}
+                      </p>
                     </div>
                   ))}
                 </div>
               )}
             </Card>
 
-            <Card className="space-y-3">
-              <h2 className="text-base font-semibold text-ink-primary">
-                Notification Preferences
-              </h2>
+            <Card tier="utility" className="space-y-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal
+                  className="h-5 w-5 text-accent-text"
+                  aria-hidden="true"
+                />
+                <h2 className="text-base font-semibold text-ink-primary">
+                  Notification Preferences
+                </h2>
+              </div>
               {prefsQuery.data ? (
-                <div className="space-y-2.5 text-sm">
-                  <label className="flex items-center justify-between gap-2">
-                    <span>In-app notifications</span>
-                    <input
-                      type="checkbox"
-                      checked={prefsQuery.data.inAppEnabled}
-                      onChange={(e) => {
-                        updatePrefMutation.mutate({
-                          inAppEnabled: e.target.checked,
-                        });
-                      }}
+                <div className="space-y-3 text-sm">
+                  <Checkbox
+                    label="In-app notifications"
+                    checked={prefsQuery.data.inAppEnabled}
+                    onChange={(checked) => {
+                      updatePrefMutation.mutate({
+                        inAppEnabled: checked,
+                      });
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <Checkbox
+                      label="Email announcements"
+                      checked={false}
+                      disabled
+                      onChange={() => {}}
+                      badge={<StatusBadge tone="neutral">Soon</StatusBadge>}
                     />
-                  </label>
-                  <label className="flex items-center justify-between gap-2">
-                    <span>Email announcements (soon)</span>
-                    <input
-                      type="checkbox"
-                      checked={prefsQuery.data.emailAnnouncements}
-                      onChange={(e) => {
-                        updatePrefMutation.mutate({
-                          emailAnnouncements: e.target.checked,
-                        });
-                      }}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Checkbox
+                      label="Email event reminders"
+                      checked={false}
+                      disabled
+                      onChange={() => {}}
+                      badge={<StatusBadge tone="neutral">Soon</StatusBadge>}
                     />
-                  </label>
-                  <label className="flex items-center justify-between gap-2">
-                    <span>Email event reminders (soon)</span>
-                    <input
-                      type="checkbox"
-                      checked={prefsQuery.data.emailEventReminders}
-                      onChange={(e) => {
-                        updatePrefMutation.mutate({
-                          emailEventReminders: e.target.checked,
-                        });
-                      }}
-                    />
-                  </label>
+                  </div>
                 </div>
               ) : null}
             </Card>
@@ -463,26 +476,16 @@ export function AnnouncementsNotificationsPage() {
               </option>
             ))}
           </Select>
-          <label className="flex items-center gap-2 text-sm text-ink-primary">
-            <input
-              type="checkbox"
-              checked={isPinned}
-              onChange={(e) => {
-                setIsPinned(e.target.checked);
-              }}
-            />
-            Pin to top of announcements
-          </label>
-          <label className="flex items-center gap-2 text-sm text-ink-primary">
-            <input
-              type="checkbox"
-              checked={sendNotification}
-              onChange={(e) => {
-                setSendNotification(e.target.checked);
-              }}
-            />
-            Dispatch async in-app notification to target members
-          </label>
+          <Checkbox
+            label="Pin to top of announcements"
+            checked={isPinned}
+            onChange={setIsPinned}
+          />
+          <Checkbox
+            label="Dispatch async in-app notification to target members"
+            checked={sendNotification}
+            onChange={setSendNotification}
+          />
           <div className="flex justify-end gap-2">
             <Button
               variant="secondary"

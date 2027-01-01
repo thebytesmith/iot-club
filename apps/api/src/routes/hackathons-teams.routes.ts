@@ -29,13 +29,17 @@ import {
 } from "../middleware/upload.js";
 import { validateRequest } from "../middleware/validate.js";
 import {
+  adminUpdateHackathonTeam,
   assignHackathonJudge,
+  cancelHackathonTeam,
   checkInHackathonMember,
   createHackathonTeam,
+  deleteHackathonTeam,
   evaluateHackathonSubmission,
   exportHackathonPaymentsCsv,
   finalizeTeamRegistration,
   listHackathonPaymentQueue,
+  removeHackathonJudge,
   resendHackathonPaymentConfirmationEmail,
   updateHackathonTeam,
   uploadHackathonTeamPaymentScreenshot,
@@ -100,6 +104,68 @@ hackathonsTeamsRouter.patch(
       body,
     );
     sendSuccess(res, 200, updated);
+  }),
+);
+
+hackathonsTeamsRouter.patch(
+  "/:id/teams/:teamId/admin",
+  requireAuth,
+  requireRole("core", "admin"),
+  validateRequest({
+    params: teamParamsSchema,
+    body: updateHackathonTeamSchema,
+  }),
+  asyncHandler(async (req, res) => {
+    const auth = requireAuthContext(req);
+    const params = req.params as ReturnType<typeof teamParamsSchema.parse>;
+    const body = req.body as ReturnType<typeof updateHackathonTeamSchema.parse>;
+    const updated = await adminUpdateHackathonTeam(
+      auth.userId,
+      auth.role,
+      params.id,
+      params.teamId,
+      body,
+      extractRequestMeta(req),
+    );
+    sendSuccess(res, 200, updated);
+  }),
+);
+
+hackathonsTeamsRouter.post(
+  "/:id/teams/:teamId/cancel",
+  requireAuth,
+  requireRole("core", "admin"),
+  validateRequest({ params: teamParamsSchema }),
+  asyncHandler(async (req, res) => {
+    const auth = requireAuthContext(req);
+    const params = req.params as ReturnType<typeof teamParamsSchema.parse>;
+    const cancelled = await cancelHackathonTeam(
+      auth.userId,
+      auth.role,
+      params.id,
+      params.teamId,
+      extractRequestMeta(req),
+    );
+    sendSuccess(res, 200, cancelled);
+  }),
+);
+
+hackathonsTeamsRouter.delete(
+  "/:id/teams/:teamId",
+  requireAuth,
+  requireRole("core", "admin"),
+  validateRequest({ params: teamParamsSchema }),
+  asyncHandler(async (req, res) => {
+    const auth = requireAuthContext(req);
+    const params = req.params as ReturnType<typeof teamParamsSchema.parse>;
+    await deleteHackathonTeam(
+      auth.userId,
+      auth.role,
+      params.id,
+      params.teamId,
+      extractRequestMeta(req),
+    );
+    sendSuccess(res, 200, { deleted: true });
   }),
 );
 
@@ -320,6 +386,30 @@ hackathonsTeamsRouter.post(
       body.assignedTracks,
     );
     sendSuccess(res, 201, { assigned: true });
+  }),
+);
+
+const judgeParamsSchema = z.object({
+  id: objectIdSchema,
+  userId: objectIdSchema,
+});
+
+hackathonsTeamsRouter.delete(
+  "/:id/judges/:userId",
+  requireAuth,
+  requireRole("core", "admin"),
+  validateRequest({ params: judgeParamsSchema }),
+  asyncHandler(async (req, res) => {
+    const auth = requireAuthContext(req);
+    const params = req.params as ReturnType<typeof judgeParamsSchema.parse>;
+    await removeHackathonJudge(
+      auth.userId,
+      auth.role,
+      params.id,
+      params.userId,
+      extractRequestMeta(req),
+    );
+    sendSuccess(res, 200, { removed: true });
   }),
 );
 

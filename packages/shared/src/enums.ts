@@ -121,6 +121,7 @@ export const HACKATHON_TEAM_STATUSES = [
   "forming",
   "registered",
   "disqualified",
+  "cancelled",
 ] as const;
 export type HackathonTeamStatus = (typeof HACKATHON_TEAM_STATUSES)[number];
 
@@ -147,6 +148,7 @@ export const ELIGIBILITY_TIERS = [
   "college_only",
   "department_only",
   "members_only",
+  "club_only",
   "college",
 ] as const;
 export type EligibilityTier = (typeof ELIGIBILITY_TIERS)[number];

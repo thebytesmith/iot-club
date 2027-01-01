@@ -67,7 +67,7 @@ describe("AppShell navigation, navbar dropdown, and footer", () => {
     ).not.toBeInTheDocument();
     expect(within(sidebar).queryByText("Projects")).not.toBeInTheDocument();
     expect(
-      screen.getByText("IoT Club - School Of Instrumentation"),
+      screen.getByText("IoT Club - School of Instrumentation"),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "IoT Club" })).toHaveAttribute(
       "href",
@@ -137,6 +137,15 @@ describe("AppShell navigation, navbar dropdown, and footer", () => {
     expect(
       within(coreSidebar).queryByText("Audit Logs"),
     ).not.toBeInTheDocument();
+    const coreLinks = within(coreSidebar)
+      .getAllByRole("link")
+      .map((el) => el.textContent.trim());
+    expect(coreLinks.slice(0, 4)).toEqual([
+      "Events",
+      "Hackathons",
+      "Projects",
+      "Points & Leaderboard",
+    ]);
     coreView.unmount();
 
     renderShell("admin");

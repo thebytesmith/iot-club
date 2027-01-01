@@ -89,6 +89,7 @@ describe("QR Ticket Display, Camera Scanner & Admin UI Guards", () => {
 				email: "leader@iot.edu",
 				phone: "9876543210",
 				college: "",
+				department: "",
 				branch: "",
 				year: "",
 			},

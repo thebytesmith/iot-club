@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { FileText, Users } from "lucide-react";
 import type { ProjectMembershipDto, ProjectUpdateDto } from "@iot-club/shared";
 import { formatDateTime } from "../../../lib/format-date";
+import { formatStatusLabel } from "../../../lib/status-tone";
 import {
   MemberSearchPicker,
   type MemberPickerOption,
@@ -69,13 +71,17 @@ export function ProjectTeamAndUpdatesGrid({
     name: string;
   } | null>(null);
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
       <Card className="space-y-4">
-        <h2 className="text-base font-semibold text-ink-primary">
-          Team Members
-        </h2>
+        <div className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-accent-text" aria-hidden="true" />
+          <h2 className="text-base font-semibold text-ink-primary">
+            Team Members
+          </h2>
+        </div>
         {visibleMemberships.length === 0 ? (
           <EmptyState
+            icon={Users}
             title="No team members"
             description="Project members will appear here."
           />
@@ -90,7 +96,9 @@ export function ProjectTeamAndUpdatesGrid({
                   <p className="text-sm font-medium text-ink-primary">
                     {m.user?.fullName ?? m.userId}
                   </p>
-                  <p className="text-xs text-ink-muted">{m.role}</p>
+                  <p className="text-xs text-ink-muted">
+                    {formatStatusLabel(m.role)}
+                  </p>
                 </div>
                 <StatusBadge
                   tone={m.status === "active" ? "success" : "neutral"}
@@ -151,22 +159,22 @@ export function ProjectTeamAndUpdatesGrid({
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <div className="flex-1">
-                <MemberSearchPicker
-                  mode="single"
-                  source="lookup"
-                  lookupScope="members"
-                  excludeIds={[...existingMemberIds]}
-                  label="Invite Club Member"
-                  selected={selectedInviteMember ? [selectedInviteMember] : []}
-                  onChange={(next) => {
-                    const picked = next[0] ?? null;
-                    setSelectedInviteMember(picked);
-                    setInviteUserId(picked?.id ?? "");
-                  }}
-                />
-              </div>
+            <div className="space-y-2.5">
+              <MemberSearchPicker
+                mode="single"
+                source="lookup"
+                lookupScope="members"
+                liveSearch
+                placeholder="Search by name or email..."
+                excludeIds={[...existingMemberIds]}
+                label="Invite Club Member"
+                selected={selectedInviteMember ? [selectedInviteMember] : []}
+                onChange={(next) => {
+                  const picked = next[0] ?? null;
+                  setSelectedInviteMember(picked);
+                  setInviteUserId(picked?.id ?? "");
+                }}
+              />
               <Button
                 size="sm"
                 disabled={!inviteUserId}
@@ -219,6 +227,7 @@ export function ProjectTeamAndUpdatesGrid({
 
         {updates.length === 0 ? (
           <EmptyState
+            icon={FileText}
             title="No updates posted"
             description="Engineering logs and milestone updates will appear here."
           />

@@ -82,7 +82,7 @@ describe("Participant Dashboard & Notification Preference Updates", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /hackathon & event participant dashboard/i,
+        name: /participant dashboard/i,
       }),
     ).toBeInTheDocument();
 
@@ -149,23 +149,26 @@ describe("Participant Dashboard & Notification Preference Updates", () => {
 
     renderWithAuth(<AnnouncementsNotificationsPage />, "member");
 
-    const emailAnnCheckbox = await screen.findByRole("checkbox", {
-      name: /email announcements \(soon\)/i,
+    const inAppCheckbox = await screen.findByRole("checkbox", {
+      name: /in-app notifications/i,
+    });
+    const emailAnnCheckbox = screen.getByRole("checkbox", {
+      name: /email announcements/i,
     });
     const emailRemCheckbox = screen.getByRole("checkbox", {
-      name: /email event reminders \(soon\)/i,
+      name: /email event reminders/i,
     });
 
-    expect(emailAnnCheckbox).toBeChecked();
+    expect(inAppCheckbox).toBeChecked();
+    expect(emailAnnCheckbox).not.toBeChecked();
+    expect(emailAnnCheckbox).toBeDisabled();
     expect(emailRemCheckbox).not.toBeChecked();
+    expect(emailRemCheckbox).toBeDisabled();
 
-    await user.click(emailRemCheckbox);
+    await user.click(inAppCheckbox);
 
     await waitFor(() => {
-      expect(putPayloads).toContainEqual({ emailEventReminders: true });
-    });
-    await waitFor(() => {
-      expect(emailRemCheckbox).toBeChecked();
+      expect(putPayloads).toContainEqual({ inAppEnabled: false });
     });
   });
 });

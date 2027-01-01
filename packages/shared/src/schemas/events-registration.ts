@@ -29,7 +29,18 @@ export const registerForEventSchema = z
     utrNumber: optionalUpiReferenceSchema,
     nonRefundableAccepted: z.boolean().optional(),
     eligibilityConfirmed: z.boolean().optional(),
+    college: z.string().trim().max(160).optional().or(z.literal("")),
     department: z.string().trim().max(100).optional().or(z.literal("")),
+    branch: z.string().trim().max(100).optional().or(z.literal("")),
+    year: z.coerce.number().int().min(1).max(6).optional(),
+    enrollmentNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(40)
+      .optional()
+      .or(z.literal("")),
+    phone: z.string().trim().max(24).optional().or(z.literal("")),
     customAnswers: customAnswersSchema.optional(),
   })
   .strict();
@@ -50,6 +61,10 @@ export const participateInEventSchema = z
     password: passwordSchema.optional(),
     phone: z.string().trim().max(24).optional().or(z.literal("")),
     organization: z.string().trim().max(120).optional().or(z.literal("")),
+    college: z.string().trim().max(160).optional().or(z.literal("")),
+    department: z.string().trim().max(100).optional().or(z.literal("")),
+    branch: z.string().trim().max(100).optional().or(z.literal("")),
+    year: z.coerce.number().int().min(1).max(6).optional(),
     enrollmentNumber: z
       .string()
       .trim()
@@ -71,6 +86,10 @@ export const participateInEventSchema = z
 export interface EventParticipationDetailsDto {
   phone?: string;
   organization?: string;
+  college?: string;
+  department?: string;
+  branch?: string;
+  year?: number;
   enrollmentNumber?: string;
   participationMode?: ParticipationMode;
   teamName?: string;

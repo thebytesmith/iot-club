@@ -52,9 +52,9 @@
 
 .dash-user-pill {
   background-color: var(--dash-bg-surface);
-  border: 1.5px solid var(--dash-border);
+  border: 1.5px solid var(--border-strong);
   border-radius: 6px;
-  box-shadow: 2px 2px 0px var(--dash-shadow-color);
+  box-shadow: none;
 }
 
 .dash-logout-item {
@@ -94,7 +94,7 @@
 .dash-nav-item--active {
   background-color: var(--dash-nav-active-bg);
   border: 1.5px solid var(--dash-border);
-  box-shadow: 2px 2px 0px var(--dash-shadow-color);
+  box-shadow: 2px 2px 0 0 var(--shadow-ink);
   border-radius: 6px;
   color: var(--dash-text-primary);
   font-weight: 600;
@@ -104,13 +104,43 @@
   background-color: var(--dash-nav-active-bg);
 }
 
-/* ── Top-Level Cards, Nested Sub-Panels & Media Frames ────── */
+/* ── Top-Level Cards, Utility Surfaces, Sub-Panels & Media Frames ────── */
+.surface-utility {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
 .ui-card,
 .dash-card {
   background-color: var(--bg-surface);
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px var(--shadow-hard);
+  box-shadow: none;
+}
+
+.ui-card--interactive,
+.dash-card--interactive {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: none;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ui-card--interactive:hover,
+.dash-card--interactive:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 var(--shadow-ink);
+}
+
+.ui-card--interactive:active,
+.dash-card--interactive:active {
+  transform: translate(0, 0);
+  box-shadow: none;
 }
 
 .ui-subpanel,
@@ -141,59 +171,76 @@
 /* ── Neo-Brutalist Buttons ────────────────────────────────── */
 .ui-btn,
 .dash-btn {
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: 8px;
-  box-shadow: 2px 2px 0px 0px var(--shadow-hard);
+  box-shadow: none;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
   transition:
     transform 120ms ease,
     box-shadow 120ms ease,
-    background-color 140ms ease;
-}
-
-.ui-btn:hover:not(:disabled),
-.dash-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0px 0px var(--shadow-hard);
-}
-
-.ui-btn:active:not(:disabled),
-.dash-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0px 0px 0px 0px var(--shadow-hard);
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .ui-btn:disabled,
 .dash-btn:disabled {
-  opacity: 0.55;
+  border: 1.5px solid var(--border-strong);
+  opacity: 0.5;
   box-shadow: none;
   transform: none;
+  cursor: not-allowed;
 }
 
 .dash-btn--primary {
   background-color: var(--dash-btn-primary-bg);
   color: var(--dash-btn-primary-text);
+  box-shadow: 2px 2px 0 0 var(--shadow-ink);
 }
 
 .dash-btn--primary:hover:not(:disabled) {
   background-color: var(--dash-btn-primary-hover);
 }
 
+.dash-btn--primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.dash-btn--primary:disabled {
+  box-shadow: none;
+  transform: none;
+}
+
 .dash-btn--secondary {
   background-color: var(--dash-btn-neutral-bg);
   color: var(--dash-text-primary);
+  box-shadow: none;
+}
+
+.dash-btn--secondary:hover:not(:disabled) {
+  background-color: var(--bg-hover);
 }
 
 .dash-btn--utility {
   background-color: var(--dash-btn-secondary-bg);
   color: var(--dash-btn-secondary-text);
+  box-shadow: none;
+}
+
+.dash-btn--utility:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
 .dash-btn--danger {
   background-color: var(--dash-btn-danger-bg);
   color: var(--dash-badge-ink);
+  box-shadow: none;
+}
+
+.dash-btn--danger:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 .dash-btn--ghost {
@@ -277,9 +324,9 @@
 .ui-soft-brutal .modal-panel,
 .dashboard-theme .modal-panel {
   background-color: var(--bg-surface);
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: 10px;
-  box-shadow: 4px 4px 0px 0px var(--shadow-hard);
+  box-shadow: 4px 4px 0 0 var(--shadow-ink);
 }
 
 .ui-soft-brutal table thead th,
@@ -296,12 +343,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dash-btn,
-  .dash-nav-item {
+  .dash-nav-item,
+  .dash-card--interactive,
+  .ui-card--interactive {
     transition: none;
   }
-  .dash-btn:hover:not(:disabled),
-  .dash-btn:active:not(:disabled) {
+  .dash-btn--primary:hover:not(:disabled),
+  .dash-btn--primary:active:not(:disabled) {
     transform: none;
-    box-shadow: 2px 2px 0px var(--dash-shadow-color);
+    box-shadow: 2px 2px 0 0 var(--shadow-ink);
+  }
+  .dash-card--interactive:hover,
+  .ui-card--interactive:hover {
+    transform: none;
   }
 }

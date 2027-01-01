@@ -54,6 +54,7 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
         eligibility: "department_only",
         eligibilityLabel: "SOI Students Only",
         eligibilityNote: "Open to School of Instrumentation students only.",
+        allowedColleges: ["DAVV"],
         allowedDepartments: ["School of Instrumentation (SOI)"],
         rubric: [
           { key: "innovation", label: "Innovation", maxScore: 10, weight: 1 },
@@ -86,7 +87,7 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
         leader: {
           fullName: "SOI Leader",
           phone: "9876543210",
-          branch: "Computer Science",
+          department: "Computer Science",
         },
         roster: [],
       });
@@ -109,14 +110,14 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
         leader: {
           fullName: "SOI Leader",
           phone: "9876543210",
-          branch: "School of Instrumentation (SOI)",
+          department: "School of Instrumentation (SOI)",
         },
         roster: [
           {
             fullName: "Teammate One",
             email: "t1@iotclub.test",
             phone: "9876543211",
-            branch: "Mechanical",
+            department: "Mechanical",
           },
         ],
       });
@@ -125,7 +126,7 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
       (badTeammateRes.body as { error: { message: string } }).error.message,
     ).toContain("Teammate #1");
 
-    // Create 3-member team with case-insensitive + omitted branch (auto-applied)
+    // Create 3-member team with case-insensitive + omitted department (auto-applied)
     const goodTeamRes = await request(ctx.app)
       .post(`/api/v1/hackathons/${hackathon.id}/teams`)
       .set("Authorization", `Bearer ${leader.accessToken}`)
@@ -135,32 +136,40 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
         needsPowerSocket: false,
         leader: {
           fullName: "SOI Leader",
+          enrollmentNumber: "23BTSOI001",
           phone: "9876543210",
-          branch: "school of instrumentation (soi)",
+          department: "school of instrumentation (soi)",
+          year: 2,
         },
         roster: [
           {
             fullName: "Teammate One",
+            enrollmentNumber: "23BTSOI002",
             email: "mate1@iotclub.test",
             phone: "9876543211",
+            year: 2,
           },
           {
             fullName: "Teammate Two",
+            enrollmentNumber: "23BTSOI003",
             email: "mate2@iotclub.test",
             phone: "9876543212",
-            branch: "SCHOOL OF INSTRUMENTATION (SOI)",
+            department: "SCHOOL OF INSTRUMENTATION (SOI)",
+            year: 3,
           },
         ],
       });
     expect(goodTeamRes.status).toBe(201);
     const createdTeam = (
       goodTeamRes.body as {
-        data: { id: string; roster: Array<{ branch?: string }> };
+        data: { id: string; roster: Array<{ college?: string; department?: string }> };
       }
     ).data;
     expect(
       createdTeam.roster.every(
-        (m) => m.branch === "School of Instrumentation (SOI)",
+        (m) =>
+          m.college === "DAVV" &&
+          m.department === "School of Instrumentation (SOI)",
       ),
     ).toBe(true);
     const teamId = createdTeam.id;
@@ -244,11 +253,19 @@ describe("Modular Event & Hackathon Eligibility Controls", () => {
       .send({ eligibilityConfirmed: true });
     expect(partRes.status).toBe(403);
 
-    // Approved member succeeds
+    // Approved member succeeds with required members_only fields
     const memRes = await request(ctx.app)
       .post(`/api/v1/events/${membersOnlyEvent.id}/register`)
       .set("Authorization", `Bearer ${member.accessToken}`)
-      .send({ eligibilityConfirmed: true });
+      .send({
+        eligibilityConfirmed: true,
+        enrollmentNumber: "23BTIOT01",
+        college: "DAVV",
+        department: "SOI",
+        branch: "IoT",
+        year: 2,
+        phone: "9876543210",
+      });
     expect(memRes.status).toBe(201);
 
     // 2. Open event without new fields still registers without eligibilityConfirmed

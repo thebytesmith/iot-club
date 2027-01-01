@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -13,14 +13,20 @@ import { useAuth } from "../../lib/auth-store";
 import { compressImageFile } from "../../lib/image-compress";
 import { CopyButton } from "../../components/ui/CopyButton";
 import {
+  Button,
   Card,
   ErrorBanner,
   LoadingSkeleton,
+  StatusBadge,
 } from "../../components/ui/Primitives";
+import { formatDateTime } from "../../lib/format-date";
 import type { HackathonDetailResponse } from "../shared/query-types";
 import type { PaymentVerificationRow } from "../events/components/PaymentVerificationModal";
 import { PaymentVerificationQueue } from "../events/components/PaymentVerificationQueue";
-import { HackathonDetailsSections } from "./components/HackathonDetailsSections";
+import {
+  HackathonDetailsSections,
+  HackathonManageProblemStatementsCard,
+} from "./components/HackathonDetailsSections";
 import { HackathonDetailModals } from "./components/HackathonDetailModals";
 import { HackathonHeaderCard } from "./components/HackathonHeaderCard";
 import { HackathonTeamsPanel } from "./components/HackathonTeamsPanel";
@@ -49,10 +55,10 @@ export function HackathonDetailPage() {
   const isStaff = user?.role === "core" || user?.role === "admin";
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "teams" | "payments" | "submissions"
+    "overview" | "my-team" | "teams" | "payments" | "submissions" | "manage"
   >(
     initialTrack
-      ? "teams"
+      ? "my-team"
       : hasPaymentParams && isStaff
         ? "payments"
         : "overview",
@@ -192,6 +198,9 @@ export function HackathonDetailPage() {
     deleteHackathonMutation,
     createTeamMutation,
     updateTeamMutation,
+    adminUpdateTeamMutation,
+    cancelTeamMutation,
+    deleteTeamMutation,
     registerTeamMutation,
     resubmitPaymentMutation,
     verifyPaymentMutation,
@@ -200,6 +209,7 @@ export function HackathonDetailPage() {
     checkInMutation,
     submitMutation,
     assignJudgeMutation,
+    removeJudgeMutation,
     evalMutation,
   } = useHackathonDetailActions({
     id,
@@ -223,6 +233,7 @@ export function HackathonDetailPage() {
     setNonRefundableAccepted,
     eligibilityConfirmed,
     setEligibilityConfirmed,
+    allowedColleges: detailQuery.data?.hackathon.allowedColleges,
     allowedDepartments: detailQuery.data?.hackathon.allowedDepartments,
     screenshotFile,
     setScreenshotFile,
@@ -254,6 +265,23 @@ export function HackathonDetailPage() {
     setEditOpen,
     setEditError,
   });
+
+  const hackAllowedColleges = detailQuery.data?.hackathon.allowedColleges;
+  const hackAllowedDepartments = detailQuery.data?.hackathon.allowedDepartments;
+  useEffect(() => {
+    if (!detailQuery.data?.hackathon) return;
+    setLeaderForm((prev) => ({
+      ...prev,
+      college:
+        hackAllowedColleges?.length === 1
+          ? (hackAllowedColleges[0] ?? "")
+          : prev.college,
+      department:
+        hackAllowedDepartments?.length === 1
+          ? (hackAllowedDepartments[0] ?? "")
+          : prev.department,
+    }));
+  }, [detailQuery.data?.hackathon, hackAllowedColleges, hackAllowedDepartments]);
 
   if (detailQuery.isLoading) {
     return <LoadingSkeleton rows={4} />;
@@ -299,6 +327,25 @@ export function HackathonDetailPage() {
         Date.now() > new Date(hackathon.registrationClosesAt).getTime(),
     );
 
+  const paidTeams = teams.filter(
+    (t) => t.paymentStatus && t.paymentStatus !== "not_required",
+  );
+  const paymentSummary = {
+    pending: paidTeams.filter(
+      (t) => t.paymentStatus === "pending_verification",
+    ).length,
+    confirmed: paidTeams.filter((t) => t.paymentStatus === "confirmed").length,
+    flagged: paidTeams.filter((t) => t.paymentStatus === "flagged_hold").length,
+    totalCollected: paidTeams
+      .filter((t) => t.paymentStatus === "confirmed")
+      .reduce((sum, t) => sum + (t.feeAmount ?? hackathon.feeAmount ?? 0), 0),
+    refundDue: paidTeams
+      .filter(
+        (t) => t.status === "cancelled" && t.paymentStatus === "confirmed",
+      )
+      .reduce((sum, t) => sum + (t.feeAmount ?? hackathon.feeAmount ?? 0), 0),
+  };
+
   const paymentRows = (paymentsQuery.data?.items ?? []).map(
     hackathonTeamToVerificationRow,
   );
@@ -340,6 +387,7 @@ export function HackathonDetailPage() {
 
       <HackathonHeaderCard
         hackathon={hackathon}
+        compact={activeTab !== "overview"}
         isStaff={isStaff}
         userRole={user?.role}
         deletePending={deleteHackathonMutation.isPending}
@@ -351,32 +399,54 @@ export function HackathonDetailPage() {
           setDeleteOpen(true);
         }}
         onSelectPhase={setPendingPhase}
-        myTeam={myTeam}
+        myTeam={undefined}
         isRegistrationLocked={isRegistrationLocked}
       />
 
       <div
         role="tablist"
         aria-label="Hackathon sections"
-        className="flex flex-wrap gap-2 border-b border-line pb-3"
+        className="flex flex-wrap gap-2"
       >
         {(
           [
             { id: "overview", label: "Overview" },
-            { id: "teams", label: `Teams (${teams.length})` },
+            ...(!isStaff && !isJudge
+              ? [{ id: "my-team" as const, label: "My Team" }]
+              : []),
+            ...(isStaff || isJudge
+              ? [{ id: "teams" as const, label: `Teams (${teams.length})` }]
+              : []),
             ...(isStaff && hackathon.requiresPayment
               ? [
                   {
                     id: "payments" as const,
-                    label: `Payments (${paymentsQuery.data?.total ?? teams.filter((t) => t.paymentStatus && t.paymentStatus !== "not_required").length})`,
+                    label: `Payments (${paymentsQuery.data?.total ?? paidTeams.length})`,
+                    pendingCount: paymentSummary.pending,
                   },
                 ]
               : []),
             {
               id: "submissions",
-              label: `Submissions & Judging (${submissions.length})`,
+              label:
+                isStaff || isJudge
+                  ? `Submissions & Judging (${submissions.length})`
+                  : "Submissions",
             },
-          ] as const
+            ...(isStaff
+              ? [{ id: "manage" as const, label: "Manage" }]
+              : []),
+          ] as ReadonlyArray<{
+            id:
+              | "overview"
+              | "my-team"
+              | "teams"
+              | "payments"
+              | "submissions"
+              | "manage";
+            label: string;
+            pendingCount?: number;
+          }>
         ).map((tab) => {
           const isSelected = activeTab === tab.id;
           return (
@@ -388,46 +458,122 @@ export function HackathonDetailPage() {
               onClick={() => {
                 setActiveTab(tab.id);
               }}
-              className={`min-h-11 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150 sm:min-h-9 ${
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150 sm:min-h-9 ${
                 isSelected
-                  ? "bg-accent text-ink-inverse"
+                  ? "border border-line bg-accent text-ink-inverse"
                   : "border border-line bg-surface text-ink-secondary hover:bg-subtle hover:text-ink-primary"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {tab.pendingCount && tab.pendingCount > 0 ? (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+                    isSelected
+                      ? "border-white/30 bg-white/20 text-ink-inverse"
+                      : "border-warning-border bg-warning-bg text-warning-text"
+                  }`}
+                >
+                  {tab.pendingCount} pending
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
       {activeTab === "overview" ? (
+        <HackathonDetailsSections
+          hackathon={hackathon}
+          isStaff={isStaff}
+          showReleaseControl={false}
+        />
+      ) : null}
+
+      {activeTab === "manage" && isStaff ? (
         <div className="space-y-6">
-          <HackathonDetailsSections
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-ink-primary">
+                  Submissions &amp; Judging Window
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-secondary">
+                  {hackathon.submissionOpenHoursBefore != null
+                    ? `Unlocks ${hackathon.submissionOpenHoursBefore}h before deadline${
+                        hackathon.submissionWindowMeta?.unlocksAt
+                          ? ` (${formatDateTime(hackathon.submissionWindowMeta.unlocksAt)})`
+                          : ""
+                      }.`
+                    : "Submissions are toggled manually or follow the submission deadline."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <StatusBadge
+                  tone={
+                    hackathon.allowSubmissions !== false ? "success" : "warning"
+                  }
+                >
+                  {hackathon.allowSubmissions !== false
+                    ? "Submissions Allowed"
+                    : "Submissions Disabled"}
+                </StatusBadge>
+                <Button
+                  size="sm"
+                  variant={
+                    hackathon.allowSubmissions !== false
+                      ? "secondary"
+                      : "primary"
+                  }
+                  loading={updateHackathonMutation.isPending}
+                  onClick={() => {
+                    updateHackathonMutation.mutate({
+                      allowSubmissions: hackathon.allowSubmissions === false,
+                    });
+                  }}
+                >
+                  {hackathon.allowSubmissions !== false
+                    ? "Disable Submissions"
+                    : "Allow Submissions"}
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <HackathonManageProblemStatementsCard
             hackathon={hackathon}
-            isStaff={isStaff}
             savingReleaseControl={updateHackathonMutation.isPending}
             onSaveReleaseControl={(payload) => {
               updateHackathonMutation.mutate(payload);
             }}
           />
-          {isStaff ? (
-            <HackathonAssignJudgeCard
-              tracks={hackathon.tracks ?? []}
-              judgeUserId={judgeUserId}
-              setJudgeUserId={setJudgeUserId}
-              assignedTracksRaw={assignedTracksRaw}
-              setAssignedTracksRaw={setAssignedTracksRaw}
-              assigning={assignJudgeMutation.isPending}
-              onAssign={() => {
-                assignJudgeMutation.mutate();
-              }}
-            />
-          ) : null}
+
+          <HackathonAssignJudgeCard
+            tracks={hackathon.tracks ?? []}
+            judges={detailQuery.data.judges ?? []}
+            judgeUserId={judgeUserId}
+            setJudgeUserId={setJudgeUserId}
+            assignedTracksRaw={assignedTracksRaw}
+            setAssignedTracksRaw={setAssignedTracksRaw}
+            assigning={assignJudgeMutation.isPending}
+            removingJudgeId={
+              removeJudgeMutation.isPending
+                ? removeJudgeMutation.variables
+                : null
+            }
+            onAssign={() => {
+              assignJudgeMutation.mutate();
+            }}
+            onRemoveJudge={(uid) => {
+              removeJudgeMutation.mutate(uid);
+            }}
+          />
         </div>
       ) : null}
 
-      {activeTab === "teams" ? (
+      {activeTab === "my-team" || activeTab === "teams" ? (
         <HackathonTeamsPanel
+          mode={activeTab === "my-team" ? "my-team" : "teams-list"}
+          showEligibilityBanner={false}
           hackathonStatus={hackathon.status}
           registrationOpensAt={hackathon.registrationOpensAt}
           registrationClosesAt={hackathon.registrationClosesAt}
@@ -436,12 +582,15 @@ export function HackathonDetailPage() {
           eligibility={hackathon.eligibility}
           eligibilityLabel={hackathon.eligibilityLabel}
           eligibilityNote={hackathon.eligibilityNote}
+          allowedColleges={hackathon.allowedColleges}
           allowedDepartments={hackathon.allowedDepartments}
           eligibilityConfirmed={eligibilityConfirmed}
           setEligibilityConfirmed={setEligibilityConfirmed}
           tracks={hackathon.tracks ?? []}
           requiresPayment={hackathon.requiresPayment}
           feeAmount={hackathon.feeAmount}
+          postRegistrationMessage={hackathon.postRegistrationMessage}
+          rulesUrl={hackathon.rulesUrl}
           upiId={hackathon.upiId}
           bankingName={hackathon.bankingName}
           paymentQrUrl={hackathon.paymentQrUrl}
@@ -488,8 +637,15 @@ export function HackathonDetailPage() {
           onCreateTeam={() => {
             createTeamMutation.mutate();
           }}
-          onUpdateTeam={(payload) => {
-            updateTeamMutation.mutate(payload);
+          onUpdateTeam={(payload) => updateTeamMutation.mutateAsync(payload)}
+          onAdminUpdateTeam={(payload) => {
+            adminUpdateTeamMutation.mutate(payload);
+          }}
+          onCancelTeam={(teamId) => {
+            cancelTeamMutation.mutate(teamId);
+          }}
+          onDeleteTeam={(teamId) => {
+            deleteTeamMutation.mutate(teamId);
           }}
           onRegisterTeam={(teamId) => {
             registerTeamMutation.mutate(teamId);
@@ -505,6 +661,11 @@ export function HackathonDetailPage() {
           <PaymentVerificationQueue
             feeAmount={hackathon.feeAmount}
             hasConfirmationLink={Boolean(hackathon.confirmationLink)}
+            summary={paymentSummary}
+            liveFilter
+            compactCard
+            referenceLabel="UPI Reference Number"
+            hideDefaultFee
             serverQueue={
               paymentsQuery.data
                 ? {
@@ -521,8 +682,8 @@ export function HackathonDetailPage() {
               verifyPaymentMutation.isPending ||
               resendPaymentEmailMutation.isPending
             }
-            searchLabel="Search UPI Transaction ID / Team / Leader"
-            searchPlaceholder="Team name, 12-digit UPI ref, leader name, or email..."
+            searchLabel="Search Payments"
+            searchPlaceholder="Team, leader, or UPI ref..."
             emailLabel="Copy leader email"
             onExportCsv={handleExportPaymentsCsv}
             exportingCsv={exportingCsv}
@@ -552,10 +713,19 @@ export function HackathonDetailPage() {
       {activeTab === "submissions" ? (
         <HackathonSubmissionsPanel
           hackathonStatus={hackathon.status}
+          submissionDeadline={hackathon.submissionDeadline}
+          submissionOpenHoursBefore={hackathon.submissionOpenHoursBefore}
+          allowSubmissions={hackathon.allowSubmissions}
+          submissionWindowMeta={hackathon.submissionWindowMeta}
           submissionRequirements={hackathon.submissionRequirements}
           submissions={submissions}
           myTeam={myTeam}
           isJudge={isJudge}
+          isStaff={isStaff}
+          togglingSubmissions={updateHackathonMutation.isPending}
+          onToggleAllowSubmissions={(next) => {
+            updateHackathonMutation.mutate({ allowSubmissions: next });
+          }}
           subTitle={subTitle}
           setSubTitle={setSubTitle}
           subSummary={subSummary}

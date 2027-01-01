@@ -1,10 +1,14 @@
-import { ExternalLink } from "lucide-react";
-import type {
-  EventSubmissionRequirementsDto,
-  HackathonStatus,
-  HackathonSubmissionDto,
-  HackathonTeamDto,
+import { AlertTriangle, ExternalLink, Lock } from "lucide-react";
+import {
+  computeSubmissionWindowMeta,
+  type EventSubmissionRequirementsDto,
+  type HackathonStatus,
+  type HackathonSubmissionDto,
+  type HackathonTeamDto,
+  type SubmissionWindowMeta,
 } from "@iot-club/shared";
+import { formatRelativeCountdown } from "../../../lib/countdown";
+import { formatDateTime } from "../../../lib/format-date";
 import {
   Button,
   Card,
@@ -14,12 +18,21 @@ import {
   Textarea,
 } from "../../../components/ui/Primitives";
 
+  // Submission unlock countdown uses shared formatRelativeCountdown helper
+
 export function HackathonSubmissionsPanel({
   hackathonStatus,
+  submissionDeadline,
+  submissionOpenHoursBefore,
+  allowSubmissions = true,
+  submissionWindowMeta,
   submissionRequirements,
   submissions,
   myTeam,
   isJudge,
+  isStaff = false,
+  togglingSubmissions = false,
+  onToggleAllowSubmissions,
   subTitle,
   setSubTitle,
   subSummary,
@@ -35,10 +48,17 @@ export function HackathonSubmissionsPanel({
   onOpenEvaluate,
 }: {
   hackathonStatus: HackathonStatus;
+  submissionDeadline?: string | undefined;
+  submissionOpenHoursBefore?: number | null | undefined;
+  allowSubmissions?: boolean | undefined;
+  submissionWindowMeta?: SubmissionWindowMeta | undefined;
   submissionRequirements?: EventSubmissionRequirementsDto | undefined;
   submissions: HackathonSubmissionDto[];
   myTeam: HackathonTeamDto | undefined;
   isJudge: boolean;
+  isStaff?: boolean | undefined;
+  togglingSubmissions?: boolean | undefined;
+  onToggleAllowSubmissions?: ((next: boolean) => void) | undefined;
   subTitle: string;
   setSubTitle: (v: string) => void;
   subSummary: string;
@@ -58,15 +78,104 @@ export function HackathonSubmissionsPanel({
     requireDemoUrl: false,
     requirePitchDeckUrl: false,
   };
+  const windowMeta =
+    submissionWindowMeta ??
+    (submissionDeadline
+      ? computeSubmissionWindowMeta({
+          submissionDeadline,
+          submissionOpenHoursBefore,
+          allowSubmissions,
+        })
+      : {
+          isSubmissionUnlocked: allowSubmissions,
+          isJudgingUnlocked: true,
+          unlocksAt: null,
+          isPastDeadline: false,
+          lockReason: allowSubmissions ? null : ("disabled" as const),
+        });
+  const mySubmission = myTeam
+    ? submissions.find((s) => s.teamId === myTeam.id)
+    : undefined;
+  const isTeamLate = Boolean(
+    myTeam &&
+      myTeam.status === "registered" &&
+      windowMeta.isPastDeadline &&
+      (!mySubmission || mySubmission.isDraft),
+  );
+  const canParticipantSubmit =
+    Boolean(myTeam) &&
+    myTeam?.status === "registered" &&
+    (hackathonStatus === "in_progress" ||
+      hackathonStatus === "registration_open") &&
+    windowMeta.isSubmissionUnlocked;
+
   return (
     <Card className="space-y-4">
-      <h2 className="text-base font-semibold text-ink-primary">
-        Submissions &amp; Judging
-      </h2>
-      {myTeam &&
-      myTeam.status === "registered" &&
-      (hackathonStatus === "in_progress" ||
-        hackathonStatus === "registration_open") ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-ink-primary">
+          {isStaff || isJudge ? "Submissions & Judging" : "Submissions"}
+        </h2>
+        {isStaff && onToggleAllowSubmissions ? (
+          <Button
+            size="sm"
+            variant={allowSubmissions ? "secondary" : "primary"}
+            loading={togglingSubmissions}
+            onClick={() => {
+              onToggleAllowSubmissions(!allowSubmissions);
+            }}
+          >
+            {allowSubmissions ? "Disable Submissions" : "Allow Submissions"}
+          </Button>
+        ) : null}
+      </div>
+
+      {isTeamLate ? (
+        <div className="flex items-start gap-2 rounded-md border border-danger-border bg-danger-bg px-3 py-2.5 text-xs text-danger-text">
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-semibold">You are late</p>
+            <p>
+              The submission deadline has passed and your team has not submitted
+              a final project yet.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {!windowMeta.isSubmissionUnlocked ? (
+        <div className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2.5 text-xs text-ink-secondary">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div>
+            {windowMeta.lockReason === "disabled" ? (
+              <p>Submissions are currently disabled by the organizers.</p>
+            ) : (
+              <p>
+                Submissions and judging are locked until{" "}
+                <span className="font-medium text-ink-primary">
+                  {windowMeta.unlocksAt
+                    ? formatDateTime(windowMeta.unlocksAt)
+                    : `${submissionOpenHoursBefore}h before the deadline`}
+                </span>
+                {submissionOpenHoursBefore != null
+                  ? ` (${submissionOpenHoursBefore}h before submission deadline`
+                  : ""}
+                {(() => {
+                  const countdown = formatRelativeCountdown(windowMeta.unlocksAt);
+                  if (submissionOpenHoursBefore != null) {
+                    return countdown ? `, unlocks ${countdown}).` : ").";
+                  }
+                  return countdown ? ` (unlocks ${countdown}).` : ".";
+                })()}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {canParticipantSubmit ? (
         <div className="space-y-3 rounded-md border border-line bg-subtle p-3">
           <Input
             label="Project Title"
@@ -117,8 +226,12 @@ export function HackathonSubmissionsPanel({
 
       {submissions.length === 0 ? (
         <EmptyState
-          title="No submissions yet"
-          description="Team prototypes and scores will appear here."
+          title={isStaff || isJudge ? "No submissions yet" : "No submission yet"}
+          description={
+            isStaff || isJudge
+              ? "Team prototypes and scores will appear here."
+              : "Submit your project once the submission window opens."
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -183,7 +296,9 @@ export function HackathonSubmissionsPanel({
                     </a>
                   ) : null}
                 </div>
-                {isJudge && hackathonStatus === "judging" ? (
+                {isJudge &&
+                hackathonStatus === "judging" &&
+                windowMeta.isJudgingUnlocked ? (
                   <Button
                     size="sm"
                     onClick={() => {

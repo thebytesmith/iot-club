@@ -27,6 +27,9 @@ export interface IEventRegistration extends Document {
   statusEmailsSent: PaymentStatus[];
   confirmationEmailSentAt?: Date;
   participationDetails?: EventParticipationDetailsDto;
+  normalizedEmail?: string;
+  normalizedPhone?: string;
+  normalizedEnrollmentNumber?: string;
   customAnswers?: Record<string, string | boolean>;
   cancelledAt?: Date;
   cancellationReason?: string;
@@ -40,6 +43,10 @@ const participationDetailsSchema = new Schema<EventParticipationDetailsDto>(
   {
     phone: { type: String, trim: true, maxlength: 24 },
     organization: { type: String, trim: true, maxlength: 120 },
+    college: { type: String, trim: true, lowercase: true, maxlength: 160 },
+    department: { type: String, trim: true, lowercase: true, maxlength: 100 },
+    branch: { type: String, trim: true, lowercase: true, maxlength: 100 },
+    year: { type: Number, min: 1, max: 6 },
     enrollmentNumber: {
       type: String,
       trim: true,
@@ -97,6 +104,9 @@ const eventRegistrationSchema = new Schema<IEventRegistration>(
     statusEmailsSent: { type: [String], default: [] },
     confirmationEmailSentAt: { type: Date },
     participationDetails: { type: participationDetailsSchema },
+    normalizedEmail: { type: String, trim: true, lowercase: true, maxlength: 254 },
+    normalizedPhone: { type: String, trim: true, maxlength: 24 },
+    normalizedEnrollmentNumber: { type: String, trim: true, uppercase: true, maxlength: 40 },
     customAnswers: { type: Schema.Types.Mixed },
     cancelledAt: { type: Date },
     cancellationReason: { type: String, maxlength: 500 },
@@ -124,7 +134,28 @@ eventRegistrationSchema.index(
     unique: true,
     partialFilterExpression: {
       utrNumber: { $type: "string" },
+      status: { $in: ["confirmed", "waitlisted"] },
       paymentStatus: { $in: ["pending_verification", "confirmed"] },
+    },
+  },
+);
+eventRegistrationSchema.index(
+  { eventId: 1, normalizedPhone: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      normalizedPhone: { $type: "string" },
+      status: { $in: ["confirmed", "waitlisted"] },
+    },
+  },
+);
+eventRegistrationSchema.index(
+  { eventId: 1, normalizedEnrollmentNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      normalizedEnrollmentNumber: { $type: "string" },
+      status: { $in: ["confirmed", "waitlisted"] },
     },
   },
 );

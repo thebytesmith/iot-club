@@ -67,6 +67,7 @@ export async function createHackathon(
     eligibility?: HackathonEligibility | undefined;
     eligibilityLabel?: string | undefined;
     eligibilityNote?: string | undefined;
+    allowedColleges?: string[] | undefined;
     allowedDepartments?: string[] | undefined;
     rubric: Array<{
       key: string;
@@ -106,6 +107,8 @@ export async function createHackathon(
     confirmationLinkLabel?: string | undefined;
     postRegistrationMessage?: string | undefined;
     submissionRequirements?: EventSubmissionRequirementsDto | undefined;
+    submissionOpenHoursBefore?: number | null | undefined;
+    allowSubmissions?: boolean | undefined;
   },
   meta: RequestMeta,
 ): Promise<HackathonDto> {
@@ -152,6 +155,7 @@ export async function createHackathon(
     ...(input.eligibilityNote
       ? { eligibilityNote: input.eligibilityNote.trim() }
       : {}),
+    allowedColleges: input.allowedColleges ?? [],
     allowedDepartments: input.allowedDepartments ?? [],
     rubric: input.rubric,
     requiresPayment,
@@ -193,6 +197,10 @@ export async function createHackathon(
     ...(input.submissionRequirements
       ? { submissionRequirements: input.submissionRequirements }
       : {}),
+    ...(input.submissionOpenHoursBefore !== undefined
+      ? { submissionOpenHoursBefore: input.submissionOpenHoursBefore }
+      : {}),
+    allowSubmissions: input.allowSubmissions ?? true,
     createdBy: new mongoose.Types.ObjectId(actorId),
   });
 
@@ -229,6 +237,7 @@ export async function updateHackathon(
     eligibility?: HackathonEligibility | undefined;
     eligibilityLabel?: string | null | undefined;
     eligibilityNote?: string | null | undefined;
+    allowedColleges?: string[] | null | undefined;
     allowedDepartments?: string[] | null | undefined;
     rubric?:
       | Array<{ key: string; label: string; maxScore: number; weight: number }>
@@ -266,6 +275,8 @@ export async function updateHackathon(
     confirmationLinkLabel?: string | null | undefined;
     postRegistrationMessage?: string | null | undefined;
     submissionRequirements?: EventSubmissionRequirementsDto | null | undefined;
+    submissionOpenHoursBefore?: number | null | undefined;
+    allowSubmissions?: boolean | undefined;
   },
   meta: RequestMeta,
 ): Promise<HackathonDto> {
@@ -493,6 +504,12 @@ export async function updateHackathon(
       hackathon.submissionRequirements = input.submissionRequirements;
     }
   }
+  if (input.submissionOpenHoursBefore !== undefined) {
+    hackathon.submissionOpenHoursBefore = input.submissionOpenHoursBefore;
+  }
+  if (input.allowSubmissions !== undefined) {
+    hackathon.allowSubmissions = input.allowSubmissions;
+  }
   if (input.eligibility !== undefined) {
     if (
       input.eligibility === "college" &&
@@ -534,6 +551,10 @@ export async function updateHackathon(
     } else {
       hackathon.eligibilityNote = input.eligibilityNote.trim();
     }
+  }
+  if (input.allowedColleges !== undefined) {
+    hackathon.allowedColleges =
+      input.allowedColleges === null ? [] : input.allowedColleges;
   }
   if (input.allowedDepartments !== undefined) {
     hackathon.allowedDepartments =

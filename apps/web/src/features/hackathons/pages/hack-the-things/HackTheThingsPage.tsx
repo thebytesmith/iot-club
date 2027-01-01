@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { HomeNavbarLogoDto } from "@iot-club/shared";
-import seaTexture from "../../../../assets/hack-the-things/sea-texture.png";
+import seaTexture from "../../../../assets/hack-the-things/sea-texture.webp";
 import {
   ErrorBanner,
   LoadingSkeleton,

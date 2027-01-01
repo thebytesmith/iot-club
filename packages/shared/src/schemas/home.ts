@@ -447,8 +447,8 @@ export const DEFAULT_HOME_PAGE_CONFIG: Omit<HomePageConfigDto, "updatedAt"> = {
   },
   socialLinks: [],
   footer: {
-    tagline: "IoT Club - School Of Instrumentation",
-    copyrightText: "IoT Club - School Of Instrumentation",
+    tagline: "IoT Club - School of Instrumentation",
+    copyrightText: "IoT Club - School of Instrumentation",
     links: DEFAULT_FOOTER_LINKS,
   },
 };

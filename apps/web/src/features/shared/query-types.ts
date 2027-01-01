@@ -21,4 +21,10 @@ export interface HackathonDetailResponse {
   submissions: HackathonSubmissionDto[];
   isJudge?: boolean;
   judgeAssignedTracks?: string[];
+  judges?: Array<{
+    userId: string;
+    fullName: string;
+    email: string;
+    assignedTracks: string[];
+  }>;
 }

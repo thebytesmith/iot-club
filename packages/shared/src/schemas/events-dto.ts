@@ -40,6 +40,7 @@ export interface EventDto {
   eligibility?: (typeof ELIGIBILITY_TIERS)[number];
   eligibilityLabel?: string;
   eligibilityNote?: string;
+  allowedColleges?: string[];
   allowedDepartments?: string[];
   attendancePoints: number;
   requiresPayment: boolean;

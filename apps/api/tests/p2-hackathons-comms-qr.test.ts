@@ -128,7 +128,7 @@ describe("P2.1-P2.2 Hackathons, Announcements, Notifications & QR Check-In", () 
             fullName: "Teammate Two",
             enrollmentNumber: "23BTCSE202",
             email: "m2-roster@iot.edu",
-            phone: "9876543210",
+            phone: "9876543211",
           },
         ],
       });

@@ -1,9 +1,7 @@
 import mongoose, { type ClientSession } from "mongoose";
 import {
-  formatDepartmentRestrictionError,
   hasSpecificEligibility,
-  isEnrollmentRequired,
-  resolveAllowedDepartment,
+  normalizeEligibilityScope,
   UPI_REFERENCE_ERROR,
   UPI_REFERENCE_REGEX,
   type HackathonLeaderInput,
@@ -38,6 +36,7 @@ import type { RequestMeta } from "../auth.service.js";
 import { syncDueHackathonPhases } from "./hackathon-crud.service.js";
 import { buildHackathonTeamDtos } from "./hackathon-team-dto.helper.js";
 import { notifyCoreTeamPaymentPending } from "../shared/core-payment-notification.service.js";
+import { validateAndNormalizeMember } from "../shared/eligibility-validation.helper.js";
 
 const REGISTRATION_CLOSED_EDIT_ERROR =
   "Registration is closed. Team details can no longer be edited.";
@@ -92,6 +91,11 @@ function mapMongoDuplicateKeyError(err: unknown): never {
         "Email is already registered on another team in this hackathon",
       );
     }
+    if (keyPattern?.["memberPhones"] || msg.includes("memberPhones")) {
+      throw conflict(
+        "Phone number is already registered on another team in this hackathon",
+      );
+    }
     if (
       keyPattern?.["memberEnrollmentNumbers"] ||
       msg.includes("memberEnrollmentNumbers")
@@ -99,6 +103,9 @@ function mapMongoDuplicateKeyError(err: unknown): never {
       throw conflict(
         "Enrollment number is already registered on another team in this hackathon",
       );
+    }
+    if (keyPattern?.["utrNumber"] || msg.includes("utrNumber")) {
+      throw conflict("This UPI Reference Number has already been used.");
     }
     if (keyPattern?.["name"] || msg.includes("name")) {
       throw conflict("A team with this name already exists in this hackathon");
@@ -124,6 +131,7 @@ interface NormalizedRosterEntry {
   email: string;
   phone: string;
   college?: string;
+  department?: string;
   branch?: string;
   year?: number;
   checkedIn: boolean;
@@ -134,17 +142,17 @@ async function verifyAndBackfillLeaderProfile(params: {
   session: ClientSession;
   leaderUser: LeaderProfileRecord;
   leaderInput: HackathonLeaderInput;
-  requireEnrollment: boolean;
 }): Promise<{
   email: string;
   fullName: string;
   enrollmentNumber?: string;
   phone: string;
   college?: string;
+  department?: string;
   branch?: string;
   year?: number;
 }> {
-  const { session, leaderUser, leaderInput, requireEnrollment } = params;
+  const { session, leaderUser, leaderInput } = params;
   const accountEmail = leaderUser.email.trim().toLowerCase();
   if (leaderInput.email && leaderInput.email.trim().toLowerCase() !== accountEmail) {
     throw badRequest("Leader email must match your account profile.");
@@ -164,11 +172,6 @@ async function verifyAndBackfillLeaderProfile(params: {
       ? submittedEnrollment
       : leaderUser.enrollmentNumber?.trim().toUpperCase();
 
-  if (requireEnrollment && !submittedEnrollment) {
-    throw badRequest(
-      "Enrollment number is required for college-level hackathons.",
-    );
-  }
   if (
     leaderUser.enrollmentNumber &&
     leaderUser.enrollmentNumber.trim().length > 0 &&
@@ -188,14 +191,16 @@ async function verifyAndBackfillLeaderProfile(params: {
   ) {
     backfill["enrollmentNumber"] = submittedEnrollment;
   }
-  if (!leaderUser.department && leaderInput.branch?.trim()) {
-    backfill["department"] = leaderInput.branch.trim();
+  const backfillDept =
+    leaderInput.department?.trim() || leaderInput.branch?.trim();
+  if (!leaderUser.department && backfillDept) {
+    backfill["department"] = backfillDept;
   }
   if (
     leaderUser.yearOfStudy == null &&
     leaderInput.year != null &&
     leaderInput.year >= 1 &&
-    leaderInput.year <= 5
+    leaderInput.year <= 6
   ) {
     backfill["yearOfStudy"] = leaderInput.year;
   }
@@ -230,6 +235,9 @@ async function verifyAndBackfillLeaderProfile(params: {
     ...(leaderInput.college?.trim()
       ? { college: leaderInput.college.trim() }
       : {}),
+    ...(leaderInput.department?.trim()
+      ? { department: leaderInput.department.trim() }
+      : {}),
     ...(leaderInput.branch?.trim()
       ? { branch: leaderInput.branch.trim() }
       : {}),
@@ -246,16 +254,19 @@ async function buildAndValidateUnifiedRoster(params: {
     enrollmentNumber?: string;
     phone: string;
     college?: string;
+    department?: string;
     branch?: string;
     year?: number;
   };
   rawTeammates: HackathonTeammateInput[];
   enforceMinSize: boolean;
+  strictEligibility: boolean;
   excludeTeamId?: mongoose.Types.ObjectId | undefined;
   existingCheckedInByEmail?: Map<string, { checkedIn: boolean; checkedInAt?: Date }> | undefined;
 }): Promise<{
   roster: NormalizedRosterEntry[];
   memberEmails: string[];
+  memberPhones: string[];
   memberEnrollmentNumbers: string[];
   memberCount: number;
 }> {
@@ -265,27 +276,11 @@ async function buildAndValidateUnifiedRoster(params: {
     leaderDetails,
     rawTeammates,
     enforceMinSize,
+    strictEligibility,
     excludeTeamId,
     existingCheckedInByEmail,
   } = params;
 
-  const isCollege = isEnrollmentRequired(hackathon.eligibility);
-  let resolvedLeaderBranch = leaderDetails.branch;
-  if (hackathon.allowedDepartments.length > 0) {
-    const normalizedLeaderBranch = resolveAllowedDepartment(
-      leaderDetails.branch,
-      hackathon.allowedDepartments,
-    );
-    if (!normalizedLeaderBranch) {
-      throw badRequest(
-        formatDepartmentRestrictionError(
-          hackathon.allowedDepartments,
-          "Team Leader",
-        ),
-      );
-    }
-    resolvedLeaderBranch = normalizedLeaderBranch;
-  }
   const totalMembers = 1 + rawTeammates.length;
   if (totalMembers > hackathon.maxTeamSize) {
     throw conflict(`Team cannot exceed maxTeamSize (${hackathon.maxTeamSize})`);
@@ -294,26 +289,42 @@ async function buildAndValidateUnifiedRoster(params: {
     throw conflict(`Team requires at least ${hackathon.minTeamSize} members`);
   }
 
-  const leaderEmail = leaderDetails.email.trim().toLowerCase();
-  const leaderEnrollment = leaderDetails.enrollmentNumber?.trim().toUpperCase();
-  if (isCollege && !leaderEnrollment) {
-    throw badRequest(
-      "Enrollment number is required for college-level hackathons.",
-    );
-  }
-  const seenEmails = new Set<string>();
-  const seenEnrollments = new Set<string>();
+  const eligibilityConfig = {
+    eligibility: hackathon.eligibility,
+    allowedColleges: hackathon.allowedColleges,
+    allowedDepartments: hackathon.allowedDepartments,
+  };
+
+  const normalizedLeader = validateAndNormalizeMember({
+    config: eligibilityConfig,
+    member: leaderDetails,
+    memberLabel: "Team Leader",
+    strict: strictEligibility,
+  });
+
+  const leaderEmail = normalizedLeader.email ?? leaderDetails.email.trim().toLowerCase();
+  const leaderPhone = normalizedLeader.phone ?? leaderDetails.phone;
+  const leaderEnrollment = normalizedLeader.enrollmentNumber;
+
+  const seenEmails = new Set<string>([leaderEmail]);
+  const seenPhones = new Set<string>([leaderPhone]);
+  const seenEnrollments = new Set<string>(
+    leaderEnrollment ? [leaderEnrollment] : [],
+  );
 
   const leaderPrevCheckIn = existingCheckedInByEmail?.get(leaderEmail);
   const leaderEntry: NormalizedRosterEntry = {
     role: "leader",
-    fullName: leaderDetails.fullName,
+    fullName: normalizedLeader.fullName ?? leaderDetails.fullName.toLowerCase(),
     ...(leaderEnrollment ? { enrollmentNumber: leaderEnrollment } : {}),
     email: leaderEmail,
-    phone: leaderDetails.phone,
-    ...(leaderDetails.college ? { college: leaderDetails.college } : {}),
-    ...(resolvedLeaderBranch ? { branch: resolvedLeaderBranch } : {}),
-    ...(leaderDetails.year != null ? { year: leaderDetails.year } : {}),
+    phone: leaderPhone,
+    ...(normalizedLeader.college ? { college: normalizedLeader.college } : {}),
+    ...(normalizedLeader.department
+      ? { department: normalizedLeader.department }
+      : {}),
+    ...(normalizedLeader.branch ? { branch: normalizedLeader.branch } : {}),
+    ...(normalizedLeader.year != null ? { year: normalizedLeader.year } : {}),
     checkedIn: leaderPrevCheckIn?.checkedIn ?? false,
     ...(leaderPrevCheckIn?.checkedInAt
       ? { checkedInAt: leaderPrevCheckIn.checkedInAt }
@@ -322,47 +333,32 @@ async function buildAndValidateUnifiedRoster(params: {
 
   const teammateEntries: NormalizedRosterEntry[] = [];
   for (const [idx, item] of rawTeammates.entries()) {
-    let resolvedTeammateBranch = item.branch?.trim();
-    if (hackathon.allowedDepartments.length > 0) {
-      const normalizedBranch = resolveAllowedDepartment(
-        item.branch,
-        hackathon.allowedDepartments,
-      );
-      if (!normalizedBranch) {
-        throw badRequest(
-          formatDepartmentRestrictionError(
-            hackathon.allowedDepartments,
-            `Teammate #${idx + 1}`,
-          ),
-        );
-      }
-      resolvedTeammateBranch = normalizedBranch;
-    }
-    const email = item.email.trim().toLowerCase();
-    const enrollmentNumber = item.enrollmentNumber?.trim().toUpperCase();
-    if (isCollege && !enrollmentNumber) {
-      throw badRequest(
-        "Enrollment number is required for all teammates in college-level hackathons.",
-      );
-    }
+    const memberLabel = `Teammate #${idx + 1} (${item.fullName.trim()})`;
+    const normalizedMember = validateAndNormalizeMember({
+      config: eligibilityConfig,
+      member: item,
+      memberLabel,
+      strict: strictEligibility,
+    });
 
-    if (email === leaderEmail) {
-      throw conflict(`Leader email (${email}) cannot be added as a teammate`);
-    }
+    const email = normalizedMember.email ?? item.email.trim().toLowerCase();
+    const phone = normalizedMember.phone ?? item.phone;
+    const enrollmentNumber = normalizedMember.enrollmentNumber;
+
     if (seenEmails.has(email)) {
-      throw conflict(`Duplicate email in team roster: ${email}`);
+      throw conflict(`${memberLabel}: Duplicate email (${email}) in team roster.`);
     }
     seenEmails.add(email);
 
+    if (seenPhones.has(phone)) {
+      throw conflict(`${memberLabel}: Duplicate mobile number (${phone}) in team roster.`);
+    }
+    seenPhones.add(phone);
+
     if (enrollmentNumber) {
-      if (leaderEnrollment && enrollmentNumber === leaderEnrollment) {
-        throw conflict(
-          `Leader enrollment number (${enrollmentNumber}) cannot be repeated in teammate roster`,
-        );
-      }
       if (seenEnrollments.has(enrollmentNumber)) {
         throw conflict(
-          `Duplicate enrollment number in team roster: ${enrollmentNumber}`,
+          `${memberLabel}: Duplicate enrollment number (${enrollmentNumber}) in team roster.`,
         );
       }
       seenEnrollments.add(enrollmentNumber);
@@ -371,13 +367,16 @@ async function buildAndValidateUnifiedRoster(params: {
     const prevCheckIn = existingCheckedInByEmail?.get(email);
     teammateEntries.push({
       role: "member",
-      fullName: item.fullName.trim(),
+      fullName: normalizedMember.fullName ?? item.fullName.trim().toLowerCase(),
       ...(enrollmentNumber ? { enrollmentNumber } : {}),
       email,
-      phone: item.phone,
-      ...(item.college?.trim() ? { college: item.college.trim() } : {}),
-      ...(resolvedTeammateBranch ? { branch: resolvedTeammateBranch } : {}),
-      ...(item.year != null ? { year: item.year } : {}),
+      phone,
+      ...(normalizedMember.college ? { college: normalizedMember.college } : {}),
+      ...(normalizedMember.department
+        ? { department: normalizedMember.department }
+        : {}),
+      ...(normalizedMember.branch ? { branch: normalizedMember.branch } : {}),
+      ...(normalizedMember.year != null ? { year: normalizedMember.year } : {}),
       checkedIn: prevCheckIn?.checkedIn ?? false,
       ...(prevCheckIn?.checkedInAt
         ? { checkedInAt: prevCheckIn.checkedInAt }
@@ -385,11 +384,9 @@ async function buildAndValidateUnifiedRoster(params: {
     });
   }
 
-  const allTeamEmails = [leaderEmail, ...Array.from(seenEmails)];
-  const allEnrollments = [
-    ...(leaderEnrollment ? [leaderEnrollment] : []),
-    ...Array.from(seenEnrollments),
-  ];
+  const allTeamEmails = Array.from(seenEmails);
+  const allTeamPhones = Array.from(seenPhones);
+  const allEnrollments = Array.from(seenEnrollments);
 
   const staffUsers = await UserModel.find({
     email: { $in: allTeamEmails },
@@ -425,10 +422,14 @@ async function buildAndValidateUnifiedRoster(params: {
     }
   }
 
-  const conflictingEmailTeam = await HackathonTeamModel.findOne({
+  const activeFilter = {
     hackathonId: hackathon._id,
-    status: { $ne: "disqualified" },
+    status: { $in: ["forming", "registered"] as const },
     ...(excludeTeamId ? { _id: { $ne: excludeTeamId } } : {}),
+  };
+
+  const conflictingEmailTeam = await HackathonTeamModel.findOne({
+    ...activeFilter,
     memberEmails: { $in: allTeamEmails },
   })
     .select("memberEmails")
@@ -440,16 +441,36 @@ async function buildAndValidateUnifiedRoster(params: {
         conflictingEmailTeam.memberEmails.includes(e),
       ) ?? allTeamEmails[0];
     throw conflict(
-      `Email ${dupEmail} is already registered on another team in this hackathon`,
+      `Email ${dupEmail} is already registered on another team in this hackathon.`,
+    );
+  }
+
+  const conflictingPhoneTeam = await HackathonTeamModel.findOne({
+    ...activeFilter,
+    $or: [
+      { memberPhones: { $in: allTeamPhones } },
+      { "roster.phone": { $in: allTeamPhones } },
+    ],
+  })
+    .select("memberPhones roster.phone")
+    .session(session)
+    .lean();
+  if (conflictingPhoneTeam) {
+    const existingPhoneSet = new Set([
+      ...conflictingPhoneTeam.memberPhones,
+      ...conflictingPhoneTeam.roster.map((r) => r.phone).filter(Boolean),
+    ]);
+    const dupPhone =
+      allTeamPhones.find((p) => existingPhoneSet.has(p)) ?? allTeamPhones[0];
+    throw conflict(
+      `Mobile number ${dupPhone} is already registered on another team in this hackathon.`,
     );
   }
 
   const conflictingEnrollmentTeam =
     allEnrollments.length > 0
       ? await HackathonTeamModel.findOne({
-          hackathonId: hackathon._id,
-          status: { $ne: "disqualified" },
-          ...(excludeTeamId ? { _id: { $ne: excludeTeamId } } : {}),
+          ...activeFilter,
           $or: [
             { memberEnrollmentNumbers: { $in: allEnrollments } },
             { "roster.enrollmentNumber": { $in: allEnrollments } },
@@ -469,7 +490,7 @@ async function buildAndValidateUnifiedRoster(params: {
     const dupEnrollment =
       allEnrollments.find((e) => existingSet.has(e)) ?? allEnrollments[0];
     throw conflict(
-      `Enrollment number ${dupEnrollment} is already registered on another team in this hackathon`,
+      `Enrollment number ${dupEnrollment} is already registered on another team in this hackathon.`,
     );
   }
 
@@ -477,6 +498,7 @@ async function buildAndValidateUnifiedRoster(params: {
   return {
     roster: unifiedRoster,
     memberEmails: allTeamEmails,
+    memberPhones: allTeamPhones,
     memberEnrollmentNumbers: allEnrollments,
     memberCount: unifiedRoster.length,
   };
@@ -507,7 +529,7 @@ export async function createHackathonTeam(
     if (!hackathon) {
       throw notFound("Hackathon not found");
     }
-    if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+    if (normalizeEligibilityScope(hackathon.eligibility) === "members_only" && actorRole !== "member") {
       throw forbidden("Only IoT Club members can register for this event.");
     }
     assertHackathonRegistrationOpen(hackathon);
@@ -530,7 +552,7 @@ export async function createHackathonTeam(
     const existingTeam = await HackathonTeamModel.findOne({
       hackathonId: hackathon._id,
       createdBy: userObjectId,
-      status: { $ne: "disqualified" },
+      status: { $in: ["forming", "registered"] },
     }).session(session);
 
     if (!leaderUser) {
@@ -549,17 +571,22 @@ export async function createHackathonTeam(
       session,
       leaderUser,
       leaderInput: input.leader,
-      requireEnrollment: isEnrollmentRequired(hackathon.eligibility),
     });
 
-    const { roster, memberEmails, memberEnrollmentNumbers, memberCount } =
-      await buildAndValidateUnifiedRoster({
-        session,
-        hackathon,
-        leaderDetails,
-        rawTeammates: input.roster ?? [],
-        enforceMinSize: false,
-      });
+    const {
+      roster,
+      memberEmails,
+      memberPhones,
+      memberEnrollmentNumbers,
+      memberCount,
+    } = await buildAndValidateUnifiedRoster({
+      session,
+      hackathon,
+      leaderDetails,
+      rawTeammates: input.roster ?? [],
+      enforceMinSize: false,
+      strictEligibility: false,
+    });
 
     try {
       const createdTeams = await HackathonTeamModel.create(
@@ -575,6 +602,7 @@ export async function createHackathonTeam(
             memberCount,
             roster,
             memberEmails,
+            memberPhones,
             memberEnrollmentNumbers,
           },
         ],
@@ -630,17 +658,24 @@ export async function updateHackathonTeam(
     if (!hackathon || !team) {
       throw notFound("Hackathon or team not found");
     }
-    if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+    if (normalizeEligibilityScope(hackathon.eligibility) === "members_only" && actorRole !== "member") {
       throw forbidden("Only IoT Club members can register for this event.");
     }
     if (team.createdBy.toString() !== actorId) {
       throw forbidden("Only the team leader can edit team details");
     }
-    if (team.status === "disqualified") {
-      throw forbidden("Disqualified teams cannot be edited");
+    if (team.status === "disqualified" || team.status === "cancelled") {
+      throw forbidden("Disqualified or cancelled teams cannot be edited");
     }
-    if (team.paymentStatus === "confirmed") {
-      throw forbidden("Team details cannot be edited after payment is confirmed.");
+    if (
+      team.paymentStatus === "confirmed" ||
+      (team.status === "registered" &&
+        team.paymentStatus !== "rejected" &&
+        team.paymentStatus !== "flagged_hold")
+    ) {
+      throw forbidden(
+        "Team details are locked after finalization. Edits are only re-enabled if payment is rejected or placed on hold.",
+      );
     }
     assertHackathonRegistrationOpen(hackathon);
     if (!leaderUser) {
@@ -680,6 +715,7 @@ export async function updateHackathonTeam(
           email: r.email,
           phone: r.phone,
           ...(r.college ? { college: r.college } : {}),
+          ...(r.department ? { department: r.department } : {}),
           ...(r.branch ? { branch: r.branch } : {}),
           ...(r.year != null ? { year: r.year } : {}),
         }));
@@ -689,7 +725,6 @@ export async function updateHackathonTeam(
             session,
             leaderUser,
             leaderInput: input.leader,
-            requireEnrollment: isEnrollmentRequired(hackathon.eligibility),
           })
         : {
             email: leaderUser.email.trim().toLowerCase(),
@@ -708,6 +743,9 @@ export async function updateHackathonTeam(
             phone: existingLeader?.phone ?? "0000000000",
             ...(existingLeader?.college
               ? { college: existingLeader.college }
+              : {}),
+            ...(existingLeader?.department
+              ? { department: existingLeader.department }
               : {}),
             ...(existingLeader?.branch ? { branch: existingLeader.branch } : {}),
             ...(existingLeader?.year != null
@@ -729,6 +767,7 @@ export async function updateHackathonTeam(
       const {
         roster,
         memberEmails,
+        memberPhones,
         memberEnrollmentNumbers,
         memberCount,
       } = await buildAndValidateUnifiedRoster({
@@ -737,11 +776,13 @@ export async function updateHackathonTeam(
         leaderDetails,
         rawTeammates: input.roster ?? existingTeammates,
         enforceMinSize: team.status === "registered",
+        strictEligibility: team.status === "registered",
         excludeTeamId: team._id,
         existingCheckedInByEmail: existingCheckIns,
       });
       team.set("roster", roster);
       team.memberEmails = memberEmails;
+      team.memberPhones = memberPhones;
       team.memberEnrollmentNumbers = memberEnrollmentNumbers;
       team.memberCount = memberCount;
     }
@@ -789,24 +830,11 @@ export async function finalizeTeamRegistration(
   ]);
 
   if (!hackathon || !team) throw notFound("Hackathon or team not found");
-  if (hackathon.eligibility === "members_only" && actorRole !== "member") {
+  if (normalizeEligibilityScope(hackathon.eligibility) === "members_only" && actorRole !== "member") {
     throw forbidden("Only IoT Club members can register for this event.");
   }
-  if (hackathon.allowedDepartments.length > 0) {
-    let teammateIndex = 0;
-    for (const member of team.roster) {
-      const label =
-        member.role === "leader"
-          ? "Team Leader"
-          : `Teammate #${++teammateIndex}`;
-      if (
-        !resolveAllowedDepartment(member.branch, hackathon.allowedDepartments)
-      ) {
-        throw badRequest(
-          formatDepartmentRestrictionError(hackathon.allowedDepartments, label),
-        );
-      }
-    }
+  if (team.status === "disqualified" || team.status === "cancelled") {
+    throw forbidden("Disqualified or cancelled teams cannot be finalized");
   }
   if (
     hasSpecificEligibility(hackathon) &&
@@ -825,6 +853,139 @@ export async function finalizeTeamRegistration(
       `Team requires at least ${hackathon.minTeamSize} members to register`,
     );
   }
+  if (effectiveCount > hackathon.maxTeamSize) {
+    throw conflict(`Team cannot exceed maxTeamSize (${hackathon.maxTeamSize})`);
+  }
+
+  // Stage 2: strict eligibility + required fields + uniqueness validation across all members
+  const eligibilityConfig = {
+    eligibility: hackathon.eligibility,
+    allowedColleges: hackathon.allowedColleges,
+    allowedDepartments: hackathon.allowedDepartments,
+  };
+  const leaderMember = team.roster.find((r) => r.role === "leader");
+  const teammateMembers = team.roster.filter((r) => r.role !== "leader");
+  if (!leaderMember) {
+    throw badRequest("Team Leader details are required before finalizing.");
+  }
+
+  const seenEmails = new Set<string>();
+  const seenPhones = new Set<string>();
+  const seenEnrollments = new Set<string>();
+  const normalizedRoster: NormalizedRosterEntry[] = [];
+
+  for (const [idx, member] of [leaderMember, ...teammateMembers].entries()) {
+    const label =
+      member.role === "leader"
+        ? "Team Leader"
+        : `Teammate #${idx} (${member.fullName})`;
+    const normalized = validateAndNormalizeMember({
+      config: eligibilityConfig,
+      member: {
+        fullName: member.fullName,
+        email: member.email,
+        phone: member.phone,
+        enrollmentNumber: member.enrollmentNumber,
+        college: member.college,
+        department: member.department,
+        branch: member.branch,
+        year: member.year,
+      },
+      memberLabel: label,
+      strict: true,
+    });
+    const email = normalized.email ?? member.email.trim().toLowerCase();
+    const phone = normalized.phone ?? member.phone;
+    const enrollmentNumber = normalized.enrollmentNumber;
+
+    if (seenEmails.has(email)) {
+      throw conflict(`${label}: Duplicate email (${email}) in team roster.`);
+    }
+    seenEmails.add(email);
+
+    if (seenPhones.has(phone)) {
+      throw conflict(`${label}: Duplicate mobile number (${phone}) in team roster.`);
+    }
+    seenPhones.add(phone);
+
+    if (enrollmentNumber) {
+      if (seenEnrollments.has(enrollmentNumber)) {
+        throw conflict(
+          `${label}: Duplicate enrollment number (${enrollmentNumber}) in team roster.`,
+        );
+      }
+      seenEnrollments.add(enrollmentNumber);
+    }
+
+    normalizedRoster.push({
+      role: member.role,
+      fullName: normalized.fullName ?? member.fullName.toLowerCase(),
+      ...(enrollmentNumber ? { enrollmentNumber } : {}),
+      email,
+      phone,
+      ...(normalized.college ? { college: normalized.college } : {}),
+      ...(normalized.department ? { department: normalized.department } : {}),
+      ...(normalized.branch ? { branch: normalized.branch } : {}),
+      ...(normalized.year != null ? { year: normalized.year } : {}),
+      checkedIn: member.checkedIn,
+      ...(member.checkedInAt ? { checkedInAt: member.checkedInAt } : {}),
+    });
+  }
+
+  const allEmails = Array.from(seenEmails);
+  const allPhones = Array.from(seenPhones);
+  const allEnrollments = Array.from(seenEnrollments);
+
+  const activeOtherFilter = {
+    hackathonId: hackathon._id,
+    _id: { $ne: team._id },
+    status: { $in: ["forming", "registered"] as const },
+  };
+  const [dupEmailTeam, dupPhoneTeam, dupEnrollTeam] = await Promise.all([
+    HackathonTeamModel.findOne({
+      ...activeOtherFilter,
+      memberEmails: { $in: allEmails },
+    })
+      .select("memberEmails")
+      .lean(),
+    HackathonTeamModel.findOne({
+      ...activeOtherFilter,
+      $or: [
+        { memberPhones: { $in: allPhones } },
+        { "roster.phone": { $in: allPhones } },
+      ],
+    })
+      .select("memberPhones roster.phone")
+      .lean(),
+    allEnrollments.length > 0
+      ? HackathonTeamModel.findOne({
+          ...activeOtherFilter,
+          $or: [
+            { memberEnrollmentNumbers: { $in: allEnrollments } },
+            { "roster.enrollmentNumber": { $in: allEnrollments } },
+          ],
+        })
+          .select("memberEnrollmentNumbers roster.enrollmentNumber")
+          .lean()
+      : null,
+  ]);
+  if (dupEmailTeam) {
+    throw conflict("A team member's email is already registered on another team.");
+  }
+  if (dupPhoneTeam) {
+    throw conflict("A team member's mobile number is already registered on another team.");
+  }
+  if (dupEnrollTeam) {
+    throw conflict(
+      "A team member's enrollment number is already registered on another team.",
+    );
+  }
+
+  team.set("roster", normalizedRoster);
+  team.memberEmails = allEmails;
+  team.memberPhones = allPhones;
+  team.memberEnrollmentNumbers = allEnrollments;
+  team.memberCount = normalizedRoster.length;
 
   if (hackathon.requiresPayment) {
     if (paymentInput?.nonRefundableAccepted !== true) {
@@ -839,6 +1000,7 @@ export async function finalizeTeamRegistration(
     const duplicateUtr = await HackathonTeamModel.findOne({
       hackathonId: hackathon._id,
       _id: { $ne: team._id },
+      status: { $in: ["forming", "registered"] },
       utrNumber: trimmedUtr,
       paymentStatus: {
         $in: ["awaiting_screenshot", "pending_verification", "confirmed"],
@@ -1000,4 +1162,291 @@ export async function checkInHackathonMember(
     checkedIn,
     ...(resolvedAt ? { checkedInAt: resolvedAt.toISOString() } : {}),
   };
+}
+
+export async function adminUpdateHackathonTeam(
+  actorId: string,
+  actorRole: UserRole,
+  hackathonId: string,
+  teamId: string,
+  input: {
+    name?: string | undefined;
+    track?: string | undefined;
+    projectType?: HackathonProjectType | null | undefined;
+    needsPowerSocket?: boolean | undefined;
+    leader?: HackathonLeaderInput | undefined;
+    roster?: HackathonTeammateInput[] | undefined;
+  },
+  meta: RequestMeta,
+): Promise<HackathonTeamDto> {
+  if (actorRole !== "core" && actorRole !== "admin") {
+    throw forbidden("Only core or admin staff can perform admin team edits");
+  }
+  const updatedTeam = await withTransaction(async (session) => {
+    const hackathon =
+      await HackathonModel.findById(hackathonId).session(session);
+    const team = await HackathonTeamModel.findOne({
+      _id: new mongoose.Types.ObjectId(teamId),
+      hackathonId: new mongoose.Types.ObjectId(hackathonId),
+    }).session(session);
+
+    if (!hackathon || !team) {
+      throw notFound("Hackathon or team not found");
+    }
+    if (team.status === "cancelled") {
+      throw conflict("Cancelled teams cannot be edited");
+    }
+
+    const leaderUser = await UserModel.findById(team.createdBy)
+      .select("_id fullName email enrollmentNumber department yearOfStudy")
+      .session(session)
+      .lean();
+    if (!leaderUser) {
+      throw notFound("Team leader user account not found");
+    }
+
+    if (input.track !== undefined) {
+      if (
+        hackathon.tracks.length > 0 &&
+        !hackathon.tracks.includes(input.track)
+      ) {
+        throw validationError("Selected track is not valid for this hackathon");
+      }
+      team.track = input.track;
+    }
+    if (input.name !== undefined) {
+      team.name = input.name;
+    }
+    if (input.projectType === null) {
+      team.set("projectType", undefined);
+    } else if (input.projectType !== undefined) {
+      team.projectType = input.projectType;
+    }
+    if (input.needsPowerSocket !== undefined) {
+      team.needsPowerSocket = input.needsPowerSocket;
+    }
+
+    if (input.leader !== undefined || input.roster !== undefined) {
+      const existingLeader = team.roster.find((r) => r.role === "leader");
+      const existingTeammates: HackathonTeammateInput[] = team.roster
+        .filter((r) => r.role !== "leader")
+        .map((r) => ({
+          fullName: r.fullName,
+          ...(r.enrollmentNumber
+            ? { enrollmentNumber: r.enrollmentNumber }
+            : {}),
+          email: r.email,
+          phone: r.phone,
+          ...(r.college ? { college: r.college } : {}),
+          ...(r.department ? { department: r.department } : {}),
+          ...(r.branch ? { branch: r.branch } : {}),
+          ...(r.year != null ? { year: r.year } : {}),
+        }));
+
+      const leaderDetails = input.leader
+        ? {
+            email:
+              input.leader.email?.trim().toLowerCase() ??
+              existingLeader?.email ??
+              leaderUser.email.trim().toLowerCase(),
+            fullName: input.leader.fullName.trim(),
+            ...(input.leader.enrollmentNumber?.trim()
+              ? {
+                  enrollmentNumber: input.leader.enrollmentNumber
+                    .trim()
+                    .toUpperCase(),
+                }
+              : existingLeader?.enrollmentNumber
+                ? { enrollmentNumber: existingLeader.enrollmentNumber }
+                : {}),
+            phone: input.leader.phone,
+            ...(input.leader.college?.trim()
+              ? { college: input.leader.college.trim() }
+              : {}),
+            ...(input.leader.department?.trim()
+              ? { department: input.leader.department.trim() }
+              : {}),
+            ...(input.leader.branch?.trim()
+              ? { branch: input.leader.branch.trim() }
+              : {}),
+            ...(input.leader.year != null ? { year: input.leader.year } : {}),
+          }
+        : {
+            email: existingLeader?.email ?? leaderUser.email.trim().toLowerCase(),
+            fullName: existingLeader?.fullName ?? leaderUser.fullName.trim(),
+            ...(existingLeader?.enrollmentNumber
+              ? { enrollmentNumber: existingLeader.enrollmentNumber }
+              : {}),
+            phone: existingLeader?.phone ?? "0000000000",
+            ...(existingLeader?.college
+              ? { college: existingLeader.college }
+              : {}),
+            ...(existingLeader?.department
+              ? { department: existingLeader.department }
+              : {}),
+            ...(existingLeader?.branch
+              ? { branch: existingLeader.branch }
+              : {}),
+            ...(existingLeader?.year != null
+              ? { year: existingLeader.year }
+              : {}),
+          };
+
+      const existingCheckIns = new Map<
+        string,
+        { checkedIn: boolean; checkedInAt?: Date }
+      >();
+      for (const r of team.roster) {
+        existingCheckIns.set(r.email.toLowerCase(), {
+          checkedIn: r.checkedIn,
+          ...(r.checkedInAt ? { checkedInAt: r.checkedInAt } : {}),
+        });
+      }
+
+      const {
+        roster,
+        memberEmails,
+        memberPhones,
+        memberEnrollmentNumbers,
+        memberCount,
+      } = await buildAndValidateUnifiedRoster({
+        session,
+        hackathon,
+        leaderDetails,
+        rawTeammates: input.roster ?? existingTeammates,
+        enforceMinSize: team.status === "registered",
+        strictEligibility: team.status === "registered",
+        excludeTeamId: team._id,
+        existingCheckedInByEmail: existingCheckIns,
+      });
+      team.set("roster", roster);
+      team.memberEmails = memberEmails;
+      team.memberPhones = memberPhones;
+      team.memberEnrollmentNumbers = memberEnrollmentNumbers;
+      team.memberCount = memberCount;
+    }
+
+    try {
+      await team.save({ session });
+    } catch (err) {
+      mapMongoDuplicateKeyError(err);
+    }
+
+    await recordAuditLog(
+      {
+        actorId,
+        actorRole,
+        action: "HACKATHON_TEAM_ADMIN_UPDATED",
+        targetType: "HackathonTeam",
+        targetId: team._id.toString(),
+        after: { name: team.name, track: team.track, memberCount: team.memberCount },
+        requestId: meta.requestId,
+      },
+      session,
+    );
+
+    return team;
+  });
+
+  const [dto] = await buildHackathonTeamDtos([updatedTeam], {
+    actor: { userId: actorId, role: actorRole },
+  });
+  if (!dto) throw new Error("Failed to map admin-updated hackathon team");
+  return dto;
+}
+
+function hasAssociatedPaymentRecord(team: {
+  utrNumber?: string | undefined;
+  paymentScreenshot?: { url?: string | undefined } | undefined;
+  paymentStatus?: string | undefined;
+}): boolean {
+  return Boolean(
+    team.utrNumber?.trim() ||
+      team.paymentScreenshot?.url ||
+      (team.paymentStatus && team.paymentStatus !== "not_required"),
+  );
+}
+
+export async function cancelHackathonTeam(
+  actorId: string,
+  actorRole: UserRole,
+  hackathonId: string,
+  teamId: string,
+  meta: RequestMeta,
+): Promise<HackathonTeamDto> {
+  if (actorRole !== "core" && actorRole !== "admin") {
+    throw forbidden("Only core or admin staff can cancel hackathon teams");
+  }
+  const team = await HackathonTeamModel.findOne({
+    _id: new mongoose.Types.ObjectId(teamId),
+    hackathonId: new mongoose.Types.ObjectId(hackathonId),
+  });
+  if (!team) {
+    throw notFound("Hackathon team not found");
+  }
+  if (team.status === "cancelled") {
+    throw conflict("Team is already cancelled");
+  }
+
+  team.status = "cancelled";
+  await team.save();
+
+  await recordAuditLog({
+    actorId,
+    actorRole,
+    action: "HACKATHON_TEAM_CANCELLED",
+    targetType: "HackathonTeam",
+    targetId: team._id.toString(),
+    after: { status: "cancelled" },
+    requestId: meta.requestId,
+  });
+
+  const [dto] = await buildHackathonTeamDtos([team], {
+    actor: { userId: actorId, role: actorRole },
+  });
+  if (!dto) throw new Error("Failed to map cancelled hackathon team");
+  return dto;
+}
+
+export async function deleteHackathonTeam(
+  actorId: string,
+  actorRole: UserRole,
+  hackathonId: string,
+  teamId: string,
+  meta: RequestMeta,
+): Promise<void> {
+  if (actorRole !== "core" && actorRole !== "admin") {
+    throw forbidden("Only core or admin staff can delete hackathon teams");
+  }
+  const team = await HackathonTeamModel.findOne({
+    _id: new mongoose.Types.ObjectId(teamId),
+    hackathonId: new mongoose.Types.ObjectId(hackathonId),
+  });
+  if (!team) {
+    throw notFound("Hackathon team not found");
+  }
+  if (hasAssociatedPaymentRecord(team)) {
+    throw conflict(
+      "Cannot hard-delete a team with an associated payment record. Cancel the team instead so payment history and references remain safe.",
+    );
+  }
+
+  await withTransaction(async (session) => {
+    await HackathonTeamMemberModel.deleteMany({ teamId: team._id }).session(
+      session,
+    );
+    await HackathonTeamModel.deleteOne({ _id: team._id }).session(session);
+    await recordAuditLog(
+      {
+        actorId,
+        actorRole,
+        action: "HACKATHON_TEAM_DELETED",
+        targetType: "HackathonTeam",
+        targetId: team._id.toString(),
+        after: { name: team.name },
+        requestId: meta.requestId,
+      },
+      session,
+    );
+  });
 }

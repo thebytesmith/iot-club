@@ -48,6 +48,7 @@ export interface IHackathon extends Document {
   eligibility?: HackathonEligibility;
   eligibilityLabel?: string;
   eligibilityNote?: string;
+  allowedColleges: string[];
   allowedDepartments: string[];
   rubric: IRubricCriterion[];
   requiresPayment: boolean;
@@ -73,6 +74,8 @@ export interface IHackathon extends Document {
   confirmationLinkLabel?: string;
   postRegistrationMessage?: string;
   submissionRequirements?: EventSubmissionRequirementsDto;
+  submissionOpenHoursBefore?: number | null;
+  allowSubmissions: boolean;
   banner?: {
     url: string;
     publicId: string;
@@ -118,6 +121,7 @@ const hackathonSchema = new Schema<IHackathon>(
     },
     eligibilityLabel: { type: String, trim: true, maxlength: 60 },
     eligibilityNote: { type: String, trim: true, maxlength: 240 },
+    allowedColleges: { type: [String], default: [] },
     allowedDepartments: { type: [String], default: [] },
     rubric: [
       {
@@ -222,6 +226,8 @@ const hackathonSchema = new Schema<IHackathon>(
       ),
       default: undefined,
     },
+    submissionOpenHoursBefore: { type: Number, default: null, min: 0, max: 720 },
+    allowSubmissions: { type: Boolean, default: true, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true },
@@ -240,6 +246,7 @@ interface IHackathonRosterMember {
   email: string;
   phone: string;
   college?: string;
+  department?: string;
   branch?: string;
   year?: number;
   checkedIn: boolean;
@@ -257,6 +264,7 @@ export interface IHackathonTeam extends Document {
   memberCount: number;
   roster: Types.DocumentArray<IHackathonRosterMember & Document>;
   memberEmails: string[];
+  memberPhones: string[];
   memberEnrollmentNumbers: string[];
   leaderCheckedIn?: boolean;
   leaderCheckedInAt?: Date;
@@ -299,8 +307,9 @@ const hackathonRosterMemberSchema = new Schema<IHackathonRosterMember>(
       maxlength: 254,
     },
     phone: { type: String, required: true, trim: true, maxlength: 24 },
-    college: { type: String, trim: true, maxlength: 160 },
-    branch: { type: String, trim: true, maxlength: 100 },
+    college: { type: String, trim: true, lowercase: true, maxlength: 160 },
+    department: { type: String, trim: true, lowercase: true, maxlength: 100 },
+    branch: { type: String, trim: true, lowercase: true, maxlength: 100 },
     year: { type: Number, min: 1, max: 6 },
     checkedIn: { type: Boolean, default: false, required: true },
     checkedInAt: { type: Date },
@@ -330,6 +339,7 @@ const hackathonTeamSchema = new Schema<IHackathonTeam>(
     memberCount: { type: Number, default: 1, min: 0, required: true },
     roster: { type: [hackathonRosterMemberSchema], default: [] },
     memberEmails: { type: [String], default: [] },
+    memberPhones: { type: [String], default: [] },
     memberEnrollmentNumbers: { type: [String], default: [] },
     leaderCheckedIn: { type: Boolean, default: false },
     leaderCheckedInAt: { type: Date },
@@ -359,7 +369,15 @@ const hackathonTeamSchema = new Schema<IHackathonTeam>(
   { timestamps: true },
 );
 
-hackathonTeamSchema.index({ hackathonId: 1, name: 1 }, { unique: true });
+hackathonTeamSchema.index(
+  { hackathonId: 1, name: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["forming", "registered"] },
+    },
+  },
+);
 hackathonTeamSchema.index(
   { hackathonId: 1, memberEmails: 1 },
   {
@@ -371,12 +389,35 @@ hackathonTeamSchema.index(
   },
 );
 hackathonTeamSchema.index(
+  { hackathonId: 1, memberPhones: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["forming", "registered"] },
+      memberPhones: { $type: "string" },
+    },
+  },
+);
+hackathonTeamSchema.index(
   { hackathonId: 1, memberEnrollmentNumbers: 1 },
   {
     unique: true,
     partialFilterExpression: {
       status: { $in: ["forming", "registered"] },
       memberEnrollmentNumbers: { $type: "string" },
+    },
+  },
+);
+hackathonTeamSchema.index(
+  { hackathonId: 1, utrNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["forming", "registered"] },
+      utrNumber: { $type: "string" },
+      paymentStatus: {
+        $in: ["awaiting_screenshot", "pending_verification", "confirmed"],
+      },
     },
   },
 );

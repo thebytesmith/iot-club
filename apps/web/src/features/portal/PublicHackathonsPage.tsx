@@ -93,7 +93,7 @@ export function PublicHackathonsPage() {
       ) : (
         <div className="brutal-grid">
           {hackathonsQuery.data.map((hack) => (
-            <article key={hack.id} className="brutal-card h-full flex flex-col">
+            <article key={hack.id} className="brutal-card brutal-card--interactive h-full flex flex-col">
               <div className="space-y-3">
                 <HackathonBannerMedia hackathon={hack} variant="portal" />
 

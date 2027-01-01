@@ -148,6 +148,9 @@ export function toEventDto(
     ...(event.eligibilityNote
       ? { eligibilityNote: event.eligibilityNote }
       : {}),
+    ...(event.allowedColleges.length > 0
+      ? { allowedColleges: event.allowedColleges }
+      : {}),
     ...(event.allowedDepartments.length > 0
       ? { allowedDepartments: event.allowedDepartments }
       : {}),

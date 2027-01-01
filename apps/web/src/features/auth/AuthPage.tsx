@@ -33,6 +33,7 @@ import {
   type ApiErrorState,
 } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
+import { getDefaultDashboardPath } from "../../components/layout/app-nav-config";
 import { scrollToFirstFormError } from "../../lib/form-errors";
 import { sanitizeNextPath } from "../../lib/safe-next";
 import { useToast } from "../../components/ui/toast-context";
@@ -207,13 +208,9 @@ export function AuthPage() {
       const nextPath = sanitizeNextPath(
         searchParams.get("redirect") ?? searchParams.get("next"),
       );
-      void navigate(
-        nextPath ??
-          (signedIn.role === "participant"
-            ? "/dashboard/participant"
-            : "/dashboard/events"),
-        { replace: true },
-      );
+      void navigate(nextPath ?? getDefaultDashboardPath(signedIn.role), {
+        replace: true,
+      });
     } catch (err) {
       const state = toApiErrorState(
         err,

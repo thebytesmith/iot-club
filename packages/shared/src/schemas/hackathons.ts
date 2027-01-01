@@ -12,7 +12,9 @@ import {
   type PaymentStatus,
   type ProblemStatementsReleaseMode,
 } from "../enums.js";
+import { validateEligibilityDefaults } from "../eligibility.js";
 import {
+  allowedCollegesSchema,
   allowedDepartmentsSchema,
   httpsUrlSchema,
   isoDateSchema,
@@ -33,6 +35,7 @@ import {
   type EventContactInfoDto,
   type EventSubmissionRequirementsDto,
 } from "./events.js";
+import type { SubmissionWindowMeta } from "../utils/submission-window.js";
 import {
   optionalUpiReferenceSchema,
   paymentConfigShape,
@@ -135,6 +138,11 @@ const optionalProblemStatementsReleaseAtSchema = z.preprocess(
   isoDateSchema.nullable().optional(),
 );
 
+const optionalSubmissionOpenHoursBeforeSchema = z.preprocess(
+  (val) => (val === "" || val === null || val === undefined ? null : val),
+  z.coerce.number().min(0).max(720).nullable().optional(),
+);
+
 const hackathonSlugSchema = z.preprocess(
   (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
   z
@@ -167,6 +175,7 @@ export const createHackathonSchema = z
     eligibility: z.enum(ELIGIBILITY_TIERS).default("open"),
     eligibilityLabel: optionalEligibilityLabelCreateSchema,
     eligibilityNote: optionalEligibilityNoteCreateSchema,
+    allowedColleges: allowedCollegesSchema.optional(),
     allowedDepartments: allowedDepartmentsSchema.optional(),
     rubric: z.array(rubricCriterionSchema).min(1).max(10),
     ...paymentConfigShape,
@@ -189,6 +198,8 @@ export const createHackathonSchema = z
     confirmationLinkLabel: optionalConfirmationLinkLabelCreateSchema,
     postRegistrationMessage: z.string().trim().max(500).optional(),
     submissionRequirements: eventSubmissionRequirementsSchema.optional(),
+    submissionOpenHoursBefore: optionalSubmissionOpenHoursBeforeSchema,
+    allowSubmissions: z.boolean().default(true),
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -235,6 +246,7 @@ export const createHackathonSchema = z
       });
     }
     validatePaymentConfig(data, ctx);
+    validateEligibilityDefaults(data, ctx);
   });
 
 export const transitionHackathonStatusSchema = z
@@ -260,6 +272,7 @@ export const updateHackathonSchema = z
     eligibility: z.enum(ELIGIBILITY_TIERS).optional(),
     eligibilityLabel: optionalEligibilityLabelUpdateSchema,
     eligibilityNote: optionalEligibilityNoteUpdateSchema,
+    allowedColleges: allowedCollegesSchema.nullable().optional(),
     allowedDepartments: allowedDepartmentsSchema.nullable().optional(),
     rubric: z.array(rubricCriterionSchema).min(1).max(10).optional(),
     requiresPayment: z.boolean().optional(),
@@ -289,11 +302,16 @@ export const updateHackathonSchema = z
     submissionRequirements: eventSubmissionRequirementsSchema
       .nullable()
       .optional(),
+    submissionOpenHoursBefore: optionalSubmissionOpenHoursBeforeSchema,
+    allowSubmissions: z.boolean().optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
     if (data.requiresPayment) {
       validatePaymentConfig(data, ctx);
+    }
+    if (data.eligibility !== undefined) {
+      validateEligibilityDefaults(data, ctx);
     }
   });
 
@@ -324,13 +342,25 @@ const optionalEnrollmentSchema = z.preprocess(
   z.string().trim().toUpperCase().min(3).max(32).optional(),
 );
 
+const optionalTrimmedString = (maxLen: number) =>
+  z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    z.string().trim().max(maxLen).optional(),
+  );
+
+const optionalYearSchema = z.preprocess(
+  (val) => (val === "" || val === null || val === undefined ? undefined : val),
+  z.coerce.number().int().min(1).max(6).optional(),
+);
+
 const hackathonMemberBaseShape = {
   fullName: z.string().trim().min(2).max(120),
   enrollmentNumber: optionalEnrollmentSchema,
   phone: hackathonMemberPhoneSchema,
-  college: z.string().trim().max(160).optional(),
-  branch: z.string().trim().max(100).optional(),
-  year: z.coerce.number().int().min(1).max(6).optional(),
+  college: optionalTrimmedString(160),
+  department: optionalTrimmedString(100),
+  branch: optionalTrimmedString(100),
+  year: optionalYearSchema,
 };
 
 export const hackathonLeaderInputSchema = z
@@ -465,6 +495,7 @@ export interface HackathonDto {
   eligibility: HackathonEligibility;
   eligibilityLabel?: string;
   eligibilityNote?: string;
+  allowedColleges?: string[];
   allowedDepartments?: string[];
   rubric: Array<{
     key: string;
@@ -498,6 +529,9 @@ export interface HackathonDto {
   confirmationLinkLabel?: string;
   postRegistrationMessage?: string;
   submissionRequirements?: EventSubmissionRequirementsDto;
+  submissionOpenHoursBefore?: number | null;
+  allowSubmissions?: boolean;
+  submissionWindowMeta?: SubmissionWindowMeta;
   banner?: MediaAssetDto | null;
   createdBy: string;
   createdAt: string;
@@ -512,6 +546,7 @@ export interface HackathonTeamRosterEntryDto {
   email?: string;
   phone?: string;
   college?: string;
+  department?: string;
   branch?: string;
   year?: number;
   checkedIn: boolean;
@@ -526,6 +561,8 @@ export interface HackathonTeamDto {
   hackathonSlug?: string;
   hackathonStatus?: (typeof HACKATHON_STATUSES)[number];
   registrationClosesAt?: string;
+  submissionDeadline?: string;
+  hasSubmitted?: boolean;
   requiresPayment?: boolean;
   feeAmount?: number;
   name: string;

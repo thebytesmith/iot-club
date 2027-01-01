@@ -98,8 +98,8 @@ export function ProjectGalleryViewer({
           <span
             className={`absolute bottom-3 right-3 inline-flex min-h-9 items-center gap-1.5 px-2.5 py-1 text-xs font-semibold ${
               variant === "portal"
-                ? "border-2 border-dark bg-surface text-ink-primary"
-                : "rounded border border-line bg-surface/95 text-ink-primary shadow-sm"
+                ? "border-[1.5px] border-dark bg-surface text-ink-primary"
+                : "rounded border-[1.5px] border-line-strong bg-surface/95 text-ink-primary shadow-none"
             }`}
           >
             <Expand className="h-3.5 w-3.5" aria-hidden="true" />

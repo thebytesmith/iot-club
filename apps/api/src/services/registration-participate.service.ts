@@ -1,7 +1,6 @@
 import {
-  formatDepartmentRestrictionError,
   hasSpecificEligibility,
-  resolveAllowedDepartment,
+  normalizeEligibilityScope,
   type EventRegistrationDto,
   type ParticipationMode,
   type UserRole,
@@ -32,6 +31,7 @@ import {
   createEventRegistrationInTx,
 } from "./registration-core.service.js";
 import { notifyCoreTeamPaymentPending } from "./shared/core-payment-notification.service.js";
+import { validateAndNormalizeMember } from "./shared/eligibility-validation.helper.js";
 
 export async function participateInEvent(
   actor: { userId: string; role: UserRole } | undefined,
@@ -42,6 +42,10 @@ export async function participateInEvent(
     password?: string | undefined;
     phone?: string | undefined;
     organization?: string | undefined;
+    college?: string | undefined;
+    department?: string | undefined;
+    branch?: string | undefined;
+    year?: number | undefined;
     enrollmentNumber?: string | undefined;
     participationMode?: ParticipationMode | undefined;
     teamName?: string | undefined;
@@ -133,24 +137,41 @@ export async function participateInEvent(
   if (!eventDoc) {
     throw notFound("Event not found");
   }
-  if (eventDoc.eligibility === "members_only") {
+  if (normalizeEligibilityScope(eventDoc.eligibility) === "members_only") {
     throw forbidden("Only IoT Club members can register for this event.");
   }
-  let normalizedDetails = details;
-  if (eventDoc.allowedDepartments.length > 0) {
-    const resolvedDepartment = resolveAllowedDepartment(
-      details?.organization,
-      eventDoc.allowedDepartments,
-    );
-    if (!resolvedDepartment) {
-      throw badRequest(
-        formatDepartmentRestrictionError(eventDoc.allowedDepartments),
-      );
-    }
-    normalizedDetails = details
-      ? { ...details, organization: resolvedDepartment }
-      : { organization: resolvedDepartment };
-  }
+  const normalizedGuest = validateAndNormalizeMember({
+    config: {
+      eligibility: eventDoc.eligibility,
+      allowedColleges: eventDoc.allowedColleges,
+      allowedDepartments: eventDoc.allowedDepartments,
+    },
+    member: {
+      fullName,
+      email,
+      phone: details?.phone,
+      enrollmentNumber: details?.enrollmentNumber,
+      college: details?.college,
+      department: details?.department ?? details?.organization,
+      branch: details?.branch,
+      year: details?.year,
+    },
+    strict: true,
+  });
+  const normalizedDetails = details
+    ? {
+        ...details,
+        ...(normalizedGuest.college ? { college: normalizedGuest.college } : {}),
+        ...(normalizedGuest.department
+          ? { department: normalizedGuest.department }
+          : {}),
+        ...(normalizedGuest.branch ? { branch: normalizedGuest.branch } : {}),
+        ...(normalizedGuest.phone ? { phone: normalizedGuest.phone } : {}),
+        ...(normalizedGuest.enrollmentNumber
+          ? { enrollmentNumber: normalizedGuest.enrollmentNumber }
+          : {}),
+      }
+    : undefined;
   if (hasSpecificEligibility(eventDoc) && input.eligibilityConfirmed !== true) {
     throw badRequest("Please tick the confirmation box before registering.");
   }
