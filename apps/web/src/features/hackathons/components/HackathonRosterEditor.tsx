@@ -225,6 +225,7 @@ export function HackathonLeaderSection({
   leader,
   onChange,
   profileUser,
+  mode = "self",
   eligibility = "open",
   allowedColleges = [],
   allowedDepartments = [],
@@ -233,6 +234,7 @@ export function HackathonLeaderSection({
   leader: LeaderFormState;
   onChange: (next: LeaderFormState) => void;
   profileUser?: UserPublicDto | null;
+  mode?: "self" | "admin";
   eligibility?: HackathonEligibility;
   allowedColleges?: string[] | undefined;
   allowedDepartments?: string[] | undefined;
@@ -278,16 +280,22 @@ export function HackathonLeaderSection({
         <p className="text-base font-bold tracking-tight text-ink-primary">
           Team Leader
         </p>
-        <p className="text-xs text-ink-secondary">
-          Synced from your profile · Update in{" "}
-          <a
-            href="/dashboard/profile"
-            className="underline underline-offset-2 hover:text-ink-primary"
-          >
-            Profile
-          </a>{" "}
-          if anything looks wrong.
-        </p>
+        {mode === "admin" ? (
+          <p className="text-xs text-ink-secondary">
+            Synced from the team leader&apos;s account.
+          </p>
+        ) : (
+          <p className="text-xs text-ink-secondary">
+            Synced from your profile · Update in{" "}
+            <a
+              href="/dashboard/profile"
+              className="underline underline-offset-2 hover:text-ink-primary"
+            >
+              Profile
+            </a>{" "}
+            if anything looks wrong.
+          </p>
+        )}
       </div>
 
       {verifiedItems.length > 0 ? (
