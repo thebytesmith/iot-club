@@ -5,7 +5,6 @@ import type {
   ProblemStatementsReleaseMode,
 } from "@iot-club/shared";
 import {
-  AtSign,
   Award,
   CalendarClock,
   CheckCircle2,
@@ -583,10 +582,16 @@ export function HackathonDetailsSections({
             {hackathon.contactInfo?.socialHandle ? (
               hackathon.contactInfo.socialHandle.trim().startsWith("@") ? (
                 <p className="flex items-center gap-1.5">
-                  <AtSign
+                  <svg
+                    viewBox="0 0 24 24"
                     className="h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
-                  />
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5Zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7Zm5 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5Zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5Zm4.75-3.25a1 1 0 1 1-1 1 1 1 0 0 1 1-1Z"
+                    />
+                  </svg>
                   <a
                     href={`https://instagram.com/${hackathon.contactInfo.socialHandle.trim().slice(1)}`}
                     target="_blank"
