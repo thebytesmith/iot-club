@@ -1146,6 +1146,7 @@ export function HackathonTeamsPanel({
 							<HackathonLeaderSection
 								leader={adminEditLeader}
 								onChange={setAdminEditLeader}
+								mode="admin"
 								eligibility={eligibility}
 								allowedColleges={allowedColleges}
 								allowedDepartments={allowedDepartments}

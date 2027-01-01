@@ -6,6 +6,7 @@ import type { HackathonDto, HackathonTeamDto } from "@iot-club/shared";
 import { ToastProvider } from "../../components/ui/Toast";
 import { PaymentVerificationQueue } from "../events/components/PaymentVerificationQueue";
 import { HackathonHeaderCard } from "./components/HackathonHeaderCard";
+import { HackathonLeaderSection } from "./components/HackathonRosterEditor";
 import { HackathonAssignJudgeCard } from "./components/HackathonJudgesPanel";
 import { HackathonTeamRosterList } from "./components/HackathonTeamRoster";
 
@@ -302,5 +303,43 @@ describe("Admin Hackathon Dashboard UI Overhaul", () => {
 
     await user.click(screen.getByRole("button", { name: "IoT & Energy" }));
     expect(setAssignedTracksRaw).toHaveBeenCalledWith("IoT & Energy");
+  });
+
+  it("HackathonLeaderSection hides Profile link in admin mode and shows it in self mode", () => {
+    const leader = {
+      fullName: "Dimple Verma",
+      email: "dimple@example.com",
+      phone: "7694998877",
+      enrollmentNumber: "DE2680161",
+      college: "DAVV",
+      department: "SOI",
+      branch: "IoT",
+      year: "1",
+    };
+
+    const { rerender } = render(
+      <HackathonLeaderSection
+        leader={leader}
+        onChange={vi.fn()}
+        mode="admin"
+      />,
+    );
+
+    expect(
+      screen.getByText("Synced from the team leader's account."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/your profile/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /profile/i }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <HackathonLeaderSection leader={leader} onChange={vi.fn()} />,
+    );
+
+    expect(screen.getByText(/synced from your profile/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Profile" }),
+    ).toHaveAttribute("href", "/dashboard/profile");
   });
 });
