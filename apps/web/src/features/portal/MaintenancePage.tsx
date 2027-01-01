@@ -61,30 +61,44 @@ export function MaintenancePage({
   const queryClient = useQueryClient();
   const [checking, setChecking] = useState(false);
 
+  const needsHomeConfig =
+    socialLinks === undefined ||
+    expectedReturnAt === undefined ||
+    title === undefined ||
+    message === undefined;
+
   const homeConfigQuery = useQuery({
     queryKey: ["home-config"],
     queryFn: async () =>
       (await apiRequest<HomePageResponseDto>("/home-config")).data,
-    enabled: socialLinks === undefined,
+    enabled: needsHomeConfig,
     staleTime: 30_000,
     retry: false,
   });
 
+  const dbMaintenance = homeConfigQuery.data?.config.maintenance;
   const resolvedLogo = homeConfigQuery.data?.config.navbarLogo;
   const resolvedSocialLinks =
     socialLinks ?? homeConfigQuery.data?.config.socialLinks ?? [];
 
   const displayTitle =
     (title ?? "").trim() ||
+    (dbMaintenance?.title ?? "").trim() ||
     DEFAULT_HOME_PAGE_CONFIG.maintenance.title ||
     "We're tuning a few things";
   const displayMessage =
     (message ?? "").trim() ||
+    (dbMaintenance?.message ?? "").trim() ||
     DEFAULT_HOME_PAGE_CONFIG.maintenance.message ||
     "The IoT Club portal is taking a quick pit stop for updates. Check back in a bit.";
 
-  const returnTimeMs = expectedReturnAt
-    ? new Date(expectedReturnAt).getTime()
+  const resolvedExpectedReturnAt =
+    expectedReturnAt !== undefined
+      ? expectedReturnAt
+      : (dbMaintenance?.expectedReturnAt ?? null);
+
+  const returnTimeMs = resolvedExpectedReturnAt
+    ? new Date(resolvedExpectedReturnAt).getTime()
     : Number.NaN;
   const showExpectedReturn =
     Number.isFinite(returnTimeMs) && returnTimeMs > Date.now();
@@ -144,10 +158,12 @@ export function MaintenancePage({
               <h1 className="portal-maintenance__title">{displayTitle}</h1>
               <p className="portal-maintenance__desc">{displayMessage}</p>
 
-              {showExpectedReturn && expectedReturnAt ? (
+              {showExpectedReturn && resolvedExpectedReturnAt ? (
                 <div className="portal-maintenance__status-box tabular-nums">
                   <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Expected back: {formatDateTime(expectedReturnAt)}</span>
+                  <span>
+                    Expected back: {formatDateTime(resolvedExpectedReturnAt)}
+                  </span>
                 </div>
               ) : (
                 <p className="portal-maintenance__status-note">
