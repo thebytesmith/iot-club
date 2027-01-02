@@ -30,7 +30,7 @@ export function HackTheThingsDetails({
     >
       <div className="mx-auto max-w-6xl">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-stretch">
-          <article className="htt-card flex flex-col justify-between gap-4 p-4 sm:p-5">
+          <article className="htt-card htt-card--static flex flex-col justify-between gap-4 p-4 sm:p-5">
             <div className="space-y-5">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck
@@ -158,7 +158,7 @@ export function HackTheThingsDetails({
             ) : null}
           </article>
 
-          <article className="htt-card flex flex-col gap-4 p-4 sm:p-5">
+          <article className="htt-card htt-card--static flex flex-col gap-4 p-4 sm:p-5">
             <h2 className="htt-display htt-card__title text-2xl font-extrabold uppercase sm:text-3xl">
               Frequently Asked Questions
             </h2>

@@ -1,9 +1,12 @@
 import { Link } from "react-router-dom";
 import { formatCompactCountdown, type HackathonDto } from "@iot-club/shared";
-import { ArrowRight, Calendar, Clock, MapPin, Users } from "lucide-react";
+import { ArrowRight, Calendar, Clock, Lock, MapPin, Users } from "lucide-react";
 import heroPixelSky from "../../../../assets/hack-the-things/hero-pixel-sky.webp";
 import hackTheThingsLogo from "../../../../assets/hack-the-things/hack-the-things-logo.webp";
-import { formatDateTime } from "../../../../lib/format-date";
+import {
+  formatDateTime,
+  formatScheduleRange,
+} from "../../../../lib/format-date";
 import { PortalLogo } from "../../../portal/PortalLogo";
 
 export interface CountdownParts {
@@ -14,33 +17,24 @@ export interface CountdownParts {
   started: boolean;
 }
 
-function formatHeroDateRange(startsAtIso: string, endsAtIso: string): string {
-  const start = new Date(startsAtIso);
-  const end = new Date(endsAtIso);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${formatDateTime(startsAtIso)} – ${formatDateTime(endsAtIso)}`;
-  }
-  const sameDay =
-    start.getFullYear() === end.getFullYear() &&
-    start.getMonth() === end.getMonth() &&
-    start.getDate() === end.getDate();
+function formatShortDeadline(value: string): string {
+  return formatDateTime(value).replace(/\s+\d{4},/, ",");
+}
 
-  if (sameDay) {
-    const dateLabel = start.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-    const timeFmt: Intl.DateTimeFormatOptions = {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    };
-    const startTime = start.toLocaleTimeString("en-IN", timeFmt);
-    const endTime = end.toLocaleTimeString("en-IN", timeFmt);
-    return `${dateLabel} · ${startTime} – ${endTime}`;
+function formatHeroDateRange(startsAtIso: string, endsAtIso: string): string {
+  const { primary, secondary, isSameDay } = formatScheduleRange(
+    startsAtIso,
+    endsAtIso,
+  );
+  if (isSameDay && secondary) {
+    return `${primary} · ${secondary} IST`;
   }
-  return `${formatDateTime(startsAtIso)} – ${formatDateTime(endsAtIso)}`;
+  const startLabel = formatDateTime(startsAtIso);
+  const endLabel = formatDateTime(endsAtIso);
+  if (startLabel && endLabel) {
+    return `${startLabel} – ${endLabel} IST`;
+  }
+  return primary;
 }
 
 export function HackTheThingsHeader({
@@ -48,13 +42,11 @@ export function HackTheThingsHeader({
   logoAlt = "IoT Club",
   registerTo,
   registrationOpen = true,
-  registrationOpensAt,
 }: {
   logoSrc?: string | undefined;
   logoAlt?: string | undefined;
   registerTo: string;
   registrationOpen?: boolean | undefined;
-  registrationOpensAt?: string | undefined;
 }) {
   return (
     <header className="htt-nav">
@@ -62,16 +54,7 @@ export function HackTheThingsHeader({
         <PortalLogo logoSrc={logoSrc} logoAlt={logoAlt} />
 
         <div className="flex items-center gap-2">
-          {registrationOpensAt ? (
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="htt-btn htt-btn--secondary cursor-default opacity-90 text-xs sm:text-sm"
-            >
-              Opens {formatDateTime(registrationOpensAt)}
-            </button>
-          ) : registrationOpen ? (
+          {registrationOpen ? (
             <Link
               to={registerTo}
               className="htt-btn htt-btn--primary text-xs sm:text-sm"
@@ -147,26 +130,34 @@ export function HackTheThingsSeaActions({
   registrationOpen,
   countdown,
   nowMs = Date.now(),
+  eventEnded,
   onRegister,
 }: {
   hackathon: HackathonDto;
   registrationOpen: boolean;
   countdown: CountdownParts;
   nowMs?: number | undefined;
+  eventEnded?: boolean | undefined;
   onRegister: () => void;
 }) {
-  const notOpenedYet = Boolean(
-    hackathon.registrationOpensAt &&
-      new Date(hackathon.registrationOpensAt).getTime() > nowMs,
-  );
+  const opensAtMs = hackathon.registrationOpensAt
+    ? new Date(hackathon.registrationOpensAt).getTime()
+    : Number.NaN;
+  const notOpenedYet =
+    (Number.isFinite(opensAtMs) && opensAtMs > nowMs) ||
+    hackathon.status === "upcoming";
+  const endsAtMs = hackathon.endsAt
+    ? new Date(hackathon.endsAt).getTime()
+    : Number.NaN;
+  const hasEnded = eventEnded ?? (Number.isFinite(endsAtMs) && nowMs >= endsAtMs);
   const closingRemaining = registrationOpen
     ? formatCompactCountdown(hackathon.registrationClosesAt, nowMs)
     : null;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 pt-10 pb-8 text-center sm:px-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-5 px-4 pt-10 pb-8 text-center sm:px-6">
       {registrationOpen ? (
-        <div className="flex flex-col items-center gap-2.5">
+        <div className="flex w-full max-w-xl flex-col items-center gap-2.5">
           <button
             type="button"
             onClick={onRegister}
@@ -176,59 +167,69 @@ export function HackTheThingsSeaActions({
             <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
           {closingRemaining ? (
-            <p className="htt-mono htt-pill tabular-nums text-xs font-bold">
-              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                Registration closes{" "}
-                {formatDateTime(hackathon.registrationClosesAt)} IST &middot;{" "}
-                {closingRemaining}
+            <p className="htt-mono htt-pill htt-pill--deadline w-fit max-w-full text-center text-xs font-bold leading-snug">
+              <span className="flex flex-col items-center gap-0.5 sm:flex-row sm:items-center sm:gap-1.5">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Closes {formatShortDeadline(hackathon.registrationClosesAt)}</span>
+                </span>
+                <span className="tabular-nums whitespace-nowrap">
+                  ({closingRemaining})
+                </span>
               </span>
             </p>
           ) : null}
         </div>
-      ) : notOpenedYet && hackathon.registrationOpensAt ? (
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="htt-btn htt-btn--secondary cursor-default opacity-95 text-sm"
-        >
-          Registration Opens {formatDateTime(hackathon.registrationOpensAt)}
-        </button>
       ) : (
-        <span className="htt-pill">
-          Status: {hackathon.status.replace(/_/g, " ")}
-        </span>
-      )}
+        <>
+          {notOpenedYet && hackathon.registrationOpensAt ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="htt-btn htt-btn--secondary max-w-full whitespace-normal text-center cursor-default opacity-95 text-sm"
+            >
+              Registration Opens{" "}
+              {formatDateTime(hackathon.registrationOpensAt)} IST
+            </button>
+          ) : (
+            <div
+              role="status"
+              className="htt-btn htt-btn--secondary max-w-full whitespace-normal text-center cursor-default text-sm"
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Registration Closed</span>
+              </span>
+            </div>
+          )}
 
-      <div className="htt-countdown-box inline-flex flex-wrap items-center justify-center gap-4 px-5 py-3 tabular-nums">
-        <span className="htt-mono htt-countdown-text text-xs font-extrabold uppercase tracking-wider">
-          {notOpenedYet
-            ? "Registration Opens In [IST]"
-            : countdown.started
-              ? "Sprint Status"
-              : "Starts In [IST]"}
-        </span>
-        {countdown.started ? (
-          <span className="htt-mono htt-countdown-text text-sm font-extrabold uppercase">
-            {hackathon.status === "results_published"
-              ? "Results Published"
-              : hackathon.status === "judging"
-                ? "Judging In Progress"
-                : "Hackathon Live"}
-          </span>
-        ) : (
-          <div className="htt-mono htt-countdown-text flex items-center gap-3 text-lg font-extrabold sm:text-xl">
-            <span>{String(countdown.days).padStart(2, "0")}d</span>
-            <span aria-hidden="true">:</span>
-            <span>{String(countdown.hours).padStart(2, "0")}h</span>
-            <span aria-hidden="true">:</span>
-            <span>{String(countdown.minutes).padStart(2, "0")}m</span>
-            <span aria-hidden="true">:</span>
-            <span>{String(countdown.seconds).padStart(2, "0")}s</span>
+          <div className="htt-countdown-box inline-flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-3 tabular-nums sm:px-5">
+            <span className="htt-mono htt-countdown-text text-xs font-extrabold uppercase tracking-wider">
+              {notOpenedYet
+                ? "Registration Opens In [IST]"
+                : countdown.started
+                  ? "Sprint Status"
+                  : "Starts In [IST]"}
+            </span>
+            {countdown.started ? (
+              <span className="htt-mono htt-countdown-text text-sm font-extrabold uppercase">
+                {hasEnded ? "EVENT ENDED" : "HACKATHON LIVE"}
+              </span>
+            ) : (
+              <div className="htt-mono htt-countdown-text flex items-center gap-2.5 text-base font-extrabold sm:gap-3 sm:text-xl">
+                <span>{String(countdown.days).padStart(2, "0")}d</span>
+                <span aria-hidden="true">:</span>
+                <span>{String(countdown.hours).padStart(2, "0")}h</span>
+                <span aria-hidden="true">:</span>
+                <span>{String(countdown.minutes).padStart(2, "0")}m</span>
+                <span aria-hidden="true">:</span>
+                <span>{String(countdown.seconds).padStart(2, "0")}s</span>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

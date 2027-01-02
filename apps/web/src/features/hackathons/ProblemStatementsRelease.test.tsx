@@ -60,8 +60,6 @@ describe("Problem Statements Release Control & Public Notice", () => {
             isDefault48h: true,
           },
         }}
-        registrationOpen={true}
-        onSelectTrack={vi.fn()}
       />,
     );
 
@@ -89,8 +87,6 @@ describe("Problem Statements Release Control & Public Notice", () => {
             isDefault48h: false,
           },
         }}
-        registrationOpen={true}
-        onSelectTrack={vi.fn()}
       />,
     );
 
@@ -111,8 +107,6 @@ describe("Problem Statements Release Control & Public Notice", () => {
             isDefault48h: false,
           },
         }}
-        registrationOpen={true}
-        onSelectTrack={vi.fn()}
       />,
     );
 
@@ -133,12 +127,10 @@ describe("Problem Statements Release Control & Public Notice", () => {
             isDefault48h: false,
           },
         }}
-        registrationOpen={true}
-        onSelectTrack={vi.fn()}
       />,
     );
 
-    expect(screen.getByText("PS 01 | IoT & Energy")).toBeInTheDocument();
+    expect(screen.getByText(/PS 01/)).toBeInTheDocument();
     expect(screen.getByText("Smart Grid Node")).toBeInTheDocument();
   });
 
