@@ -24,22 +24,18 @@ import {
   toIstDateTimeInput,
 } from "../../../lib/date-input";
 import { formatDateTime } from "../../../lib/format-date";
+import { normalizePrizeItems } from "../../../lib/structured-text";
 import { ProblemStatementsReleaseControl } from "./ProblemStatementsReleaseControl";
 
 function renderPrizes(prizes: string | HackathonPrizeItemDto[]) {
-  if (typeof prizes === "string") {
-    return (
-      <p className="whitespace-pre-line text-sm text-ink-secondary">
-        {prizes}
-      </p>
-    );
-  }
+  const items = normalizePrizeItems(prizes);
+  if (items.length === 0) return null;
   return (
     <ul className="space-y-1.5 text-sm text-ink-secondary">
-      {prizes.map((p, idx) => (
-        <li key={idx} className="flex items-center justify-between gap-2">
-          <span className="font-medium text-ink-primary">{p.place}</span>
-          <span>{p.reward}</span>
+      {items.map((item, idx) => (
+        <li key={`${item.title}-${idx}`} className="flex items-start justify-between gap-2">
+          <span className="font-medium text-ink-primary">{item.title}</span>
+          {item.description ? <span>{item.description}</span> : null}
         </li>
       ))}
     </ul>

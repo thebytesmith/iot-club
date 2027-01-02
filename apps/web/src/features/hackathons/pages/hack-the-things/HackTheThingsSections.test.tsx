@@ -5,7 +5,10 @@ import type { HackathonDto } from "@iot-club/shared";
 import { describe, expect, it, vi } from "vitest";
 import { HackTheThingsDetails } from "./HackTheThingsDetails";
 import { HackTheThingsProblemsSection } from "./HackTheThingsProblemsSection";
-import { parseBriefSections } from "./brief-parser";
+import {
+  normalizePrizeItems,
+  parseStructuredSections,
+} from "../../../../lib/structured-text";
 import {
   HackTheThingsHeader,
   HackTheThingsHero,
@@ -241,7 +244,7 @@ describe("HackTheThings revamped sections", () => {
     expect(screen.getByText("EVENT ENDED")).toBeInTheDocument();
   });
 
-  it("parses structured and plain-text briefs in parseBriefSections", () => {
+  it("parses structured and plain-text briefs in parseStructuredSections", () => {
     const structured = [
       "Intro summary line.",
       "",
@@ -255,7 +258,7 @@ describe("HackTheThings revamped sections", () => {
       "2. Classify locally",
     ].join("\r\n");
 
-    const sections = parseBriefSections(structured);
+    const sections = parseStructuredSections(structured);
     expect(sections).toHaveLength(3);
     expect(sections[0]).toEqual({
       heading: null,
@@ -382,5 +385,103 @@ describe("HackTheThings revamped sections", () => {
         "Build a practical hardware prototype for campus utilities.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("normalizes structured, multiline, and delimited prize items with keyword icon keys", () => {
+    expect(
+      normalizePrizeItems([
+        { place: "1st Place Cash Prize", reward: "INR 15,000" },
+        { place: "Participation Certificate", reward: "For all finalists" },
+      ]),
+    ).toEqual([
+      { title: "1st Place Cash Prize", description: "INR 15,000", iconKey: "trophy" },
+      {
+        title: "Participation Certificate",
+        description: "For all finalists",
+        iconKey: "award",
+      },
+    ]);
+
+    const multiline = [
+      "Career & Internship Track",
+      "Direct interviews for top teams.",
+      "",
+      "Industrial Exposure",
+      "Mentorship from industry engineers.",
+      "",
+      "Swag Kit",
+      "Stickers and hardware goodies.",
+      "",
+      "Special Recognition",
+      "Best hardware prototype.",
+    ].join("\n");
+
+    expect(normalizePrizeItems(multiline)).toEqual([
+      {
+        title: "Career & Internship Track",
+        description: "Direct interviews for top teams.",
+        iconKey: "briefcase",
+      },
+      {
+        title: "Industrial Exposure",
+        description: "Mentorship from industry engineers.",
+        iconKey: "handshake",
+      },
+      {
+        title: "Swag Kit",
+        description: "Stickers and hardware goodies.",
+        iconKey: "gift",
+      },
+      {
+        title: "Special Recognition",
+        description: "Best hardware prototype.",
+        iconKey: "sparkles",
+      },
+    ]);
+
+    expect(
+      normalizePrizeItems("Cash Pool: INR 25,000\n- Hardware Kit — For winners"),
+    ).toEqual([
+      { title: "Cash Pool", description: "INR 25,000", iconKey: "trophy" },
+      { title: "Hardware Kit", description: "For winners", iconKey: "gift" },
+    ]);
+  });
+
+  it("renders Rules | Prizes side-by-side when prizes exist, omits Prizes when empty, and splits FAQs into 2 columns", async () => {
+    const user = userEvent.setup();
+    const withPrizesAndFaqs: HackathonDto = {
+      ...BASE_HACKATHON,
+      prizes: "Career Opportunities\nDirect internship interviews.\n\nCash Prize Pool\nINR 20,000 total.",
+      faqs: [
+        { question: "FAQ 1?", answer: "Answer 1" },
+        { question: "FAQ 2?", answer: "Answer 2" },
+        { question: "FAQ 3?", answer: "Answer 3" },
+      ],
+    };
+
+    const { rerender } = render(
+      <HackTheThingsDetails hackathon={withPrizesAndFaqs} />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: /prizes & perks/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Career Opportunities")).toBeInTheDocument();
+    expect(screen.getByText("INR 20,000 total.")).toBeInTheDocument();
+
+    const faq3Btn = screen.getByRole("button", { name: "FAQ 3?" });
+    expect(faq3Btn).toHaveAttribute("aria-expanded", "false");
+    await user.click(faq3Btn);
+    expect(faq3Btn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Answer 3")).toBeInTheDocument();
+
+    rerender(<HackTheThingsDetails hackathon={BASE_HACKATHON} />);
+    expect(
+      screen.queryByRole("heading", { name: /prizes & perks/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /rules & submission requirements/i })
+        .closest("article"),
+    ).toHaveClass("md:col-span-2");
   });
 });

@@ -6,7 +6,10 @@ import type {
 } from "@iot-club/shared";
 import { ArrowRight, ExternalLink, X } from "lucide-react";
 import { getProblemStatementsNoticeCopy } from "../../components/ProblemStatementsNotice";
-import { parseBriefSections, type BriefBlock } from "./brief-parser";
+import {
+  parseStructuredSections,
+  type StructuredTextBlock,
+} from "../../../../lib/structured-text";
 
 const MODAL_CLOSE_DURATION_MS = 160;
 
@@ -51,7 +54,7 @@ function resolveProblemItems(hackathon: HackathonDto): ResolvedProblemItem[] {
   }));
 }
 
-function renderBriefBlock(block: BriefBlock, key: string) {
+function renderBriefBlock(block: StructuredTextBlock, key: string) {
   if (block.type === "unordered-list") {
     return (
       <ul key={key} className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
@@ -151,7 +154,7 @@ export function HackTheThingsProblemsSection({
   }, [activeBrief, closeBrief]);
 
   const activeSections = activeBrief
-    ? parseBriefSections(activeBrief.details)
+    ? parseStructuredSections(activeBrief.details)
     : [];
 
   if (!isReleased || items.length === 0) {

@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, ExternalLink, MapPin, Users } from "lucide-react";
 import { ApiClientError, apiRequest } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-store";
 import { formatDateTime, formatScheduleRange } from "../../lib/format-date";
+import { normalizePrizeItems } from "../../lib/structured-text";
 import { ErrorBanner, LoadingSkeleton } from "../../components/ui/Primitives";
 import type { HackathonDetailResponse } from "../shared/query-types";
 import { HackathonMyTeamCard } from "../hackathons/components/HackathonMyTeamCard";
@@ -249,27 +250,23 @@ export function PublicHackathonDetailPage({
               })()
             )}
 
-            {data.hackathon.prizes &&
-            (typeof data.hackathon.prizes === "string"
-              ? data.hackathon.prizes.trim().length > 0
-              : data.hackathon.prizes.length > 0) ? (
-              <article className="brutal-card brutal-card--white">
-                <h2 className="brutal-card__title">Prizes</h2>
-                {typeof data.hackathon.prizes === "string" ? (
-                  <p className="brutal-card__desc whitespace-pre-line">
-                    {data.hackathon.prizes}
-                  </p>
-                ) : (
-                  <ul className="space-y-1 font-mono text-xs">
-                    {data.hackathon.prizes.map((p, idx) => (
-                      <li key={idx}>
-                        <strong>{p.place}:</strong> {p.reward}
+            {(() => {
+              const prizeItems = normalizePrizeItems(data.hackathon.prizes);
+              if (prizeItems.length === 0) return null;
+              return (
+                <article className="brutal-card brutal-card--white">
+                  <h2 className="brutal-card__title">Prizes</h2>
+                  <ul className="space-y-1.5 font-mono text-xs">
+                    {prizeItems.map((item, idx) => (
+                      <li key={`${item.title}-${idx}`}>
+                        <strong>{item.title}</strong>
+                        {item.description ? `: ${item.description}` : ""}
                       </li>
                     ))}
                   </ul>
-                )}
-              </article>
-            ) : null}
+                </article>
+              );
+            })()}
 
             <article className="brutal-card">
               <h2 className="brutal-card__title">Judging Rubric</h2>
