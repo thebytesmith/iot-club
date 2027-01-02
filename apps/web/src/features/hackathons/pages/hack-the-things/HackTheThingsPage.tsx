@@ -70,9 +70,22 @@ export function HackTheThingsPage() {
 
   const hackathon = hackathonQuery.data?.hackathon;
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const opensAtMs = hackathon?.registrationOpensAt
+    ? new Date(hackathon.registrationOpensAt).getTime()
+    : Number.NaN;
+  const closesAtMs = hackathon?.registrationClosesAt
+    ? new Date(hackathon.registrationClosesAt).getTime()
+    : Number.NaN;
+  const endsAtMs = hackathon?.endsAt
+    ? new Date(hackathon.endsAt).getTime()
+    : Number.NaN;
   const notOpenedYet = Boolean(
-    hackathon?.registrationOpensAt &&
-      new Date(hackathon.registrationOpensAt).getTime() > nowMs,
+    hackathon &&
+      ((Number.isFinite(opensAtMs) && opensAtMs > nowMs) ||
+        hackathon.status === "upcoming"),
+  );
+  const eventEnded = Boolean(
+    hackathon && Number.isFinite(endsAtMs) && nowMs >= endsAtMs,
   );
   const countdownTarget = notOpenedYet
     ? hackathon?.registrationOpensAt
@@ -138,7 +151,8 @@ export function HackTheThingsPage() {
     hackathon &&
       hackathon.status === "registration_open" &&
       !notOpenedYet &&
-      new Date(hackathon.registrationClosesAt).getTime() > nowMs,
+      Number.isFinite(closesAtMs) &&
+      closesAtMs > nowMs,
   );
 
   const handleRegister = (track?: string) => {
@@ -160,11 +174,6 @@ export function HackTheThingsPage() {
         logoAlt={homeConfigQuery.data?.config.navbarLogo?.alt || "IoT Club"}
         registerTo={registerTo}
         registrationOpen={registrationOpen}
-        registrationOpensAt={
-          hackathon?.status === "upcoming" || notOpenedYet
-            ? hackathon?.registrationOpensAt
-            : undefined
-        }
       />
 
       <main>
@@ -213,17 +222,12 @@ export function HackTheThingsPage() {
                 registrationOpen={registrationOpen}
                 countdown={countdown}
                 nowMs={nowMs}
+                eventEnded={eventEnded}
                 onRegister={() => {
                   handleRegister();
                 }}
               />
-              <HackTheThingsProblemsSection
-                hackathon={hackathon}
-                registrationOpen={registrationOpen}
-                onSelectTrack={(track) => {
-                  handleRegister(track);
-                }}
-              />
+              <HackTheThingsProblemsSection hackathon={hackathon} />
               <HackTheThingsDetails hackathon={hackathon} />
             </div>
           </>

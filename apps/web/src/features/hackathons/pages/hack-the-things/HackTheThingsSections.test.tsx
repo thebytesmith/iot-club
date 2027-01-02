@@ -1,12 +1,14 @@
 import { MemoryRouter } from "react-router-dom";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { HackathonDto } from "@iot-club/shared";
 import { describe, expect, it, vi } from "vitest";
 import { HackTheThingsDetails } from "./HackTheThingsDetails";
 import { HackTheThingsProblemsSection } from "./HackTheThingsProblemsSection";
+import { parseBriefSections } from "./brief-parser";
 import {
   HackTheThingsHeader,
+  HackTheThingsHero,
   HackTheThingsSeaActions,
 } from "./HackTheThingsSections";
 
@@ -85,41 +87,46 @@ describe("HackTheThings revamped sections", () => {
     );
   });
 
-  it("renders problem statements from DB, opens the brief modal, and triggers track registration", async () => {
+  it("renders problem statements from DB with updated subtitle, opens the brief modal with a single close button and no register button, and animates closing", async () => {
     const user = userEvent.setup();
-    const onSelectTrack = vi.fn();
 
-    render(
-      <HackTheThingsProblemsSection
-        hackathon={BASE_HACKATHON}
-        registrationOpen={true}
-        onSelectTrack={onSelectTrack}
-      />,
+    const { container } = render(
+      <HackTheThingsProblemsSection hackathon={BASE_HACKATHON} />,
     );
 
-    expect(screen.getByText("PS 01 | IoT & Energy")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Explore the challenges below and open any brief for full technical details.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/PS 01/)).toBeInTheDocument();
     expect(screen.getByText("Smart Grid Telemetry Node")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /view brief/i }));
     const dialog = screen.getByRole("dialog");
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog).toHaveAttribute("data-state", "open");
     expect(
       within(dialog).getByText(
         "Full technical brief for Smart Grid Telemetry Node.",
       ),
     ).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button", { name: /close/i })).toHaveLength(1);
+    expect(
+      within(dialog).queryByRole("button", { name: /register/i }),
+    ).not.toBeInTheDocument();
 
-    await user.click(
-      within(dialog).getByRole("button", { name: /register with this track/i }),
-    );
-    expect(onSelectTrack).toHaveBeenCalledWith("IoT & Energy");
+    await user.click(within(dialog).getByRole("button", { name: /close brief/i }));
+    expect(dialog).toHaveAttribute("data-state", "closing");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("falls back to DB tracks when problemStatements is empty", () => {
     render(
       <HackTheThingsProblemsSection
         hackathon={{ ...BASE_HACKATHON, problemStatements: [] }}
-        registrationOpen={true}
-        onSelectTrack={vi.fn()}
       />,
     );
 
@@ -148,7 +155,7 @@ describe("HackTheThings revamped sections", () => {
     expect(faqBtn).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("shows registration closing time and countdown only while registration is open", () => {
+  it("shows registration closing time without countdown while open, and shows Registration Closed with countdown once closed", () => {
     const nowMs = new Date("2026-12-28T12:00:00.000Z").getTime();
     const openHackathon: HackathonDto = {
       ...BASE_HACKATHON,
@@ -167,8 +174,13 @@ describe("HackTheThings revamped sections", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/registration closes/i)).toBeInTheDocument();
-    expect(screen.getByText(/2d 2h left/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /register team/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Closes 30 Dec, 7:30 PM/)).toBeInTheDocument();
+    expect(screen.getByText("(2d 2h left)")).toBeInTheDocument();
+    expect(screen.queryByText(/·/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/starts in \[ist\]/i)).not.toBeInTheDocument();
 
     rerender(
       <MemoryRouter>
@@ -182,6 +194,193 @@ describe("HackTheThings revamped sections", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.queryByText(/registration closes/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /register team/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Closes 30 Dec/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Registration Closed");
+    expect(screen.getByText(/starts in \[ist\]/i)).toBeInTheDocument();
+    expect(screen.getByText("11d")).toBeInTheDocument();
+    expect(screen.getByText("21h")).toBeInTheDocument();
+  });
+
+  it("handles post-start HACKATHON LIVE, post-end EVENT ENDED, and consistent AM/PM/IST hero date casing", () => {
+    const liveMs = new Date("2027-01-09T12:00:00.000Z").getTime();
+    const endedMs = new Date("2027-01-09T19:00:00.000Z").getTime();
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <HackTheThingsHero hackathon={BASE_HACKATHON} />
+        <HackTheThingsSeaActions
+          hackathon={BASE_HACKATHON}
+          registrationOpen={false}
+          countdown={{ days: 0, hours: 0, minutes: 0, seconds: 0, started: true }}
+          nowMs={liveMs}
+          eventEnded={false}
+          onRegister={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText(/PM IST$/)).toBeInTheDocument();
+    expect(screen.getByText("HACKATHON LIVE")).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <HackTheThingsSeaActions
+          hackathon={BASE_HACKATHON}
+          registrationOpen={false}
+          countdown={{ days: 0, hours: 0, minutes: 0, seconds: 0, started: true }}
+          nowMs={endedMs}
+          eventEnded={true}
+          onRegister={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("EVENT ENDED")).toBeInTheDocument();
+  });
+
+  it("parses structured and plain-text briefs in parseBriefSections", () => {
+    const structured = [
+      "Intro summary line.",
+      "",
+      "Domain Constraint:",
+      "Must run locally on edge hardware without cloud inference.",
+      "",
+      "Expected Solution:",
+      "- Edge telemetry pipeline",
+      "* Real-time anomaly alert",
+      "1. Capture sensor stream",
+      "2. Classify locally",
+    ].join("\r\n");
+
+    const sections = parseBriefSections(structured);
+    expect(sections).toHaveLength(3);
+    expect(sections[0]).toEqual({
+      heading: null,
+      blocks: [{ type: "paragraph", text: "Intro summary line." }],
+    });
+    expect(sections[1]).toEqual({
+      heading: "Domain Constraint",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "Must run locally on edge hardware without cloud inference.",
+        },
+      ],
+    });
+    expect(sections[2]).toEqual({
+      heading: "Expected Solution",
+      blocks: [
+        {
+          type: "unordered-list",
+          items: ["Edge telemetry pipeline", "Real-time anomaly alert"],
+        },
+        {
+          type: "ordered-list",
+          items: ["Capture sensor stream", "Classify locally"],
+        },
+      ],
+    });
+  });
+
+  it("renders structured headings, lists, and plain-text fallback in PS brief modal", async () => {
+    const user = userEvent.setup();
+    const hackathonWithVariants: HackathonDto = {
+      ...BASE_HACKATHON,
+      problemStatements: [
+        {
+          code: "PS 01",
+          track: "Edge AI",
+          title: "Offline Vision Inspector",
+          summary: "Detect PCB defects offline.",
+          description: "Detect PCB defects offline.",
+          details: [
+            "Domain Constraint:",
+            "No external cloud APIs allowed during inference.",
+            "",
+            "Background:",
+            "Manual inspection is slow on assembly lines.",
+            "",
+            "Expected Solution:",
+            "- On-device defect classifier",
+            "- Latency under 150ms per frame",
+          ].join("\n"),
+        },
+        {
+          code: "PS 02",
+          track: "IoT & Energy",
+          title: "Grid Load Balancer",
+          summary: "Balance microgrid loads.",
+          description: "Balance microgrid loads.",
+          details: [
+            "Background:",
+            "Campus feeders experience peak spikes.",
+            "",
+            "Description:",
+            "Monitor and shed non-critical loads automatically.",
+          ].join("\n"),
+        },
+        {
+          code: "PS 03",
+          track: "Open Innovation",
+          title: "Campus Helper",
+          summary: "Plain text brief.",
+          description: "Plain text brief.",
+          details: "Build a practical hardware prototype for campus utilities.",
+        },
+      ],
+    };
+
+    render(<HackTheThingsProblemsSection hackathon={hackathonWithVariants} />);
+
+    const viewBtns = screen.getAllByRole("button", { name: /view brief/i });
+    const [firstBtn, secondBtn, thirdBtn] = viewBtns;
+    if (!firstBtn || !secondBtn || !thirdBtn) {
+      throw new Error("Expected 3 View Brief buttons");
+    }
+
+    await user.click(firstBtn);
+    let dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Domain Constraint" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("No external cloud APIs allowed during inference."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("heading", { name: "Background" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("On-device defect classifier"),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /close brief/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    await user.click(secondBtn);
+    dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).queryByRole("heading", { name: /constraint/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("heading", { name: "Description" }),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /close brief/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    await user.click(thirdBtn);
+    dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        "Build a practical hardware prototype for campus utilities.",
+      ),
+    ).toBeInTheDocument();
   });
 });
